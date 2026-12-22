@@ -1769,14 +1769,25 @@ button {
 }
 
 .sheet-card {
+  /* Deterministic Letter geometry: page content is 7.92in tall
+     (8.5in - 0.25in top - 0.33in bottom). Header + table + footer +
+     card borders must sum to exactly that, or the flex table's
+     min-content height pushes Grand Total/footer past the card bottom
+     on single-card layouts. */
+  --sheet-header-height: 0.54in;
+  --sheet-footer-height: 0.19in;
+  --sheet-table-head-height: 0.24in;
+  --sheet-table-height: calc(7.92in - var(--sheet-header-height) - var(--sheet-footer-height) - 2.4px);
+  --sheet-row-height: calc((var(--sheet-table-height) - var(--sheet-table-head-height)) / 21);
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
   /* 0.19in (14pt) card inset matches the PDF: table and footer align
-     with the header content inside the rounded card. */
-  padding: 0 0.19in 0.04in;
+     with the header content inside the rounded card. Bottom breathing
+     room lives inside the fixed footer height. */
+  padding: 0 0.19in;
   border: 1.2px solid var(--sheet-line);
   border-radius: 0.18in;
   background: #FFF;
@@ -1789,15 +1800,20 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 0.18in;
-  min-height: 0.54in;
+  height: var(--sheet-header-height);
+  min-height: var(--sheet-header-height);
   margin: 0 -0.19in;
   padding: 0.06in 0.19in;
   background: var(--sheet-navy);
   color: #FFF;
 }
 
-.sheet-card-standard .sheet-card-header {
-  min-height: 0.52in;
+.sheet-card-standard {
+  --sheet-header-height: 0.52in;
+}
+
+.sheet-card-multiplayer {
+  --sheet-table-head-height: 0.36in;
 }
 
 .sheet-brand {
@@ -1900,15 +1916,20 @@ button {
 }
 
 .sheet-table {
-  /* Basis 0 lets the table shrink to the card instead of forcing its
-     min-content height past the card bottom and clipping total rows. */
-  flex: 1 1 0;
-  height: 0;
+  /* Exact height, not flex/percentage sizing: row percentages against a
+     flex-sized table let Chrome resolve the 21 rows plus thead taller
+     than the card, clipping the Grand Total hint and footer. The
+     line-height reset also stops the inherited 16px/1.5 body strut
+     from inflating empty write cells and the player header. */
+  flex: none;
+  height: var(--sheet-table-height);
   min-height: 0;
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
   font-family: Arial, Helvetica, sans-serif;
+  font-size: 9.6pt;
+  line-height: 1;
 }
 
 .sheet-table th,
@@ -1920,7 +1941,7 @@ button {
 }
 
 .sheet-table thead th {
-  height: 0.24in;
+  height: var(--sheet-table-head-height);
   background: var(--sheet-emerald-light);
   font-size: 9.2pt;
   text-align: center;
@@ -1936,7 +1957,7 @@ button {
 }
 
 .sheet-row {
-  height: calc(100% / 21);
+  height: var(--sheet-row-height);
 }
 
 .sheet-row th {
@@ -1967,7 +1988,7 @@ button {
 .sheet-card-multiplayer .sheet-row-hint { font-size: 6.8pt; }
 
 .sheet-table thead th.sheet-player-head {
-  height: 0.36in;
+  height: var(--sheet-table-head-height);
   padding: 2pt 8pt 3pt;
   vertical-align: middle;
 }
@@ -2067,9 +2088,11 @@ button {
 .sheet-card-footer {
   flex: none;
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 0.16in;
-  padding-top: 0.025in;
+  height: var(--sheet-footer-height);
+  padding-top: 0;
   color: var(--sheet-slate);
   font-size: 7pt;
   line-height: 1.15;

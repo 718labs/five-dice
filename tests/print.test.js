@@ -123,21 +123,25 @@ describe('Printable Five Dice Score Sheets', () => {
     assert.doesNotMatch(css, /min-width:\s*760px/);
     assert.match(css, /\.print-preview-scroll \{[^}]*overflow:\s*hidden/);
     assert.match(css, /\.print-sheet-preview-frame \{[^}]*aspect-ratio:\s*11 \/ 8\.5/);
-    assert.match(css, /\.sheet-table \{[^}]*flex:\s*1 1 0/);
-    assert.match(css, /\.sheet-table \{[^}]*height:\s*0/);
-    assert.match(css, /\.sheet-row \{[^}]*height:\s*calc\(100% \/ 21\)/);
+    assert.match(css, /\.sheet-table \{[^}]*flex:\s*none/);
+    assert.match(css, /\.sheet-table \{[^}]*height:\s*var\(--sheet-table-height\)/);
+    assert.match(css, /\.sheet-table \{[^}]*line-height:\s*1;/);
+    assert.match(css, /\.sheet-row \{[^}]*height:\s*var\(--sheet-row-height\)/);
+    assert.doesNotMatch(css, /\.sheet-row \{[^}]*calc\(100% \/ 21\)/);
     assert.match(css, /@media print[\s\S]*\.print-sheet-page \{[^}]*transform:\s*none !important/);
     assert.match(css, /@page \{[^}]*size:\s*letter landscape/);
     // Row labels/hints need comfortable breathing room, and the card
     // inset aligns table/footer with the header content.
     assert.match(css, /\.sheet-table th,\s*\.sheet-table td \{[^}]*padding:\s*1\.7pt 7pt/);
-    assert.match(css, /\.sheet-card \{[^}]*padding:\s*0 0\.19in 0\.04in/);
+    assert.match(css, /\.sheet-card \{[^}]*padding:\s*0 0\.19in;/);
     assert.match(css, /\.sheet-row-hint \{[^}]*margin-top:\s*1\.2pt/);
-    assert.match(css, /\.sheet-card-header \{[^}]*min-height:\s*0\.54in/);
+    assert.match(css, /--sheet-header-height:\s*0\.54in/);
+    assert.match(css, /\.sheet-card-header \{[^}]*height:\s*var\(--sheet-header-height\)/);
+    assert.match(css, /\.sheet-card-footer \{[^}]*height:\s*var\(--sheet-footer-height\)/);
     assert.match(css, /\.print-sheet-page \{[^}]*padding:\s*0\.25in 0\.25in 0\.33in/);
   });
 
-  it('browser sheet rows fit the fixed Letter card without clipping totals', () => {
+  it('browser sheet geometry sums exactly with positive slack on every layout', () => {
     const css = readFileSync(new URL('../src/styles/app.css', import.meta.url), 'utf8');
     const number = (pattern) => {
       const match = css.match(pattern);
@@ -147,23 +151,60 @@ describe('Printable Five Dice Score Sheets', () => {
     const pt = 96 / 72;
     const cellPaddingY = number(/\.sheet-table th,\s*\.sheet-table td \{[^}]*padding:\s*([0-9.]+)pt/) * pt;
     const hintMargin = number(/\.sheet-row-hint \{[^}]*margin-top:\s*([0-9.]+)pt/) * pt;
+    // Page content height: 8.5in page - 0.25in top - 0.33in bottom padding.
     const pageContentHeight = (8.5 - 0.25 - 0.33) * 96;
-    const footerHeight = 0.025 * 96 + 7 * pt * 1.15;
-    const cardChrome = 2.4 + footerHeight + 0.04 * 96;
+    const footerHeight = number(/--sheet-footer-height:\s*([0-9.]+)in/) * 96;
+    const cardBorders = 2.4;
+    // Footer text must fit inside its fixed height with slack.
+    const footerText = 7 * pt * 1.15;
+    assert.ok(footerHeight - footerText > 4, `footer slack ${footerHeight - footerText}px`);
     const layouts = [
-      { name: 'standard', header: 0.52 * 96, tableHead: 0.24 * 96, label: 8.8 * pt, hint: 6.1 * pt },
-      { name: 'large', header: 0.54 * 96, tableHead: 0.24 * 96, label: 9.6 * pt, hint: 6.8 * pt },
-      { name: 'multiplayer', header: 0.54 * 96, tableHead: 0.36 * 96, label: 9.6 * pt, hint: 6.8 * pt },
+      {
+        name: 'standard',
+        header: number(/\.sheet-card-standard \{[^}]*--sheet-header-height:\s*([0-9.]+)in/) * 96,
+        tableHead: number(/--sheet-table-head-height:\s*([0-9.]+)in/) * 96,
+        label: 8.8 * pt, hint: 6.1 * pt, grandLabel: 10 * pt,
+        // thead text at line-height 1 plus cell padding
+        headContent: 9.2 * pt + cellPaddingY * 2,
+      },
+      {
+        name: 'large',
+        header: number(/--sheet-header-height:\s*([0-9.]+)in/) * 96,
+        tableHead: number(/--sheet-table-head-height:\s*([0-9.]+)in/) * 96,
+        label: 9.6 * pt, hint: 6.8 * pt, grandLabel: 10 * pt,
+        headContent: 9.2 * pt + cellPaddingY * 2,
+      },
+      {
+        name: 'multiplayer',
+        header: number(/--sheet-header-height:\s*([0-9.]+)in/) * 96,
+        tableHead: number(/\.sheet-card-multiplayer \{[^}]*--sheet-table-head-height:\s*([0-9.]+)in/) * 96,
+        label: 9.6 * pt, hint: 6.8 * pt, grandLabel: 10 * pt,
+        // Player head: name line + writing line + padding. The table
+        // line-height reset keeps the inherited 16px/1.5 body strut
+        // (24px) from inflating this past its fixed height.
+        headContent: 9.2 * pt * 1.05 + 1 + 0.13 * 96 + (2 + 3) * pt,
+      },
     ];
     for (const layout of layouts) {
-      const availableRow = (pageContentHeight - cardChrome - layout.header - layout.tableHead) / 21;
-      const minRow = cellPaddingY * 2 + layout.label + hintMargin + layout.hint;
-      assert.ok(
-        availableRow - minRow >= 2.5,
-        `${layout.name} preview row slack ${(availableRow - minRow).toFixed(2)}px`,
-      );
+      const tableHeight = pageContentHeight - layout.header - footerHeight - cardBorders;
+      const rowHeight = (tableHeight - layout.tableHead) / 21;
+      // Tallest row content: Grand Total label + hint + margin + padding.
+      const minRow = cellPaddingY * 2 + layout.grandLabel + hintMargin + layout.hint;
+      const rowSlack = rowHeight - minRow;
+      assert.ok(rowSlack > 2, `${layout.name} row slack ${rowSlack.toFixed(2)}px`);
+      const headSlack = layout.tableHead - layout.headContent;
+      assert.ok(headSlack > 0, `${layout.name} table-head slack ${headSlack.toFixed(2)}px`);
+      // Header content (dice mark + vertical padding) fits fixed height.
+      const headerContent = 0.39 * 96 + 0.12 * 96;
+      assert.ok(layout.header - headerContent > 0, `${layout.name} header slack`);
+      // Whole card sums to the page content height: nothing left to clip.
+      const total = layout.header + tableHeight + footerHeight + cardBorders;
+      assert.ok(Math.abs(total - pageContentHeight) < 0.01, `${layout.name} total ${total}`);
     }
     assert.match(css, /\.sheet-row-label,\s*\.sheet-row-hint \{[^}]*white-space:\s*nowrap/);
+    // The exact-height formulas, not flex/percentage sizing.
+    assert.match(css, /--sheet-table-height:\s*calc\(7\.92in - var\(--sheet-header-height\) - var\(--sheet-footer-height\) - 2\.4px\)/);
+    assert.match(css, /--sheet-row-height:\s*calc\(\(var\(--sheet-table-height\) - var\(--sheet-table-head-height\)\) \/ 21\)/);
   });
 
   it('print intro copy does not repeat the two-sides wording', () => {
