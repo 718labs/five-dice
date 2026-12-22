@@ -47,7 +47,9 @@ import {
 } from './game/state.js';
 
 import {
+  PRINT_PAGE_HEIGHT_PX,
   PRINT_VARIANTS,
+  getPrintPreviewScale,
   getPrintVariant,
   renderPrintSheetPages,
 } from './print/sheets.js';
@@ -1142,7 +1144,26 @@ function render() {
       break;
   }
   appRoot.innerHTML = html;
+  fitPrintPreview();
 }
+
+/**
+ * Scales each exact Letter-size sheet page down to the preview container so
+ * the whole side (both cards, totals, footer) is visible without horizontal
+ * scrolling at desktop and phone widths. Print CSS removes the transform.
+ */
+function fitPrintPreview() {
+  const frames = appRoot.querySelectorAll('.print-sheet-preview-frame');
+  frames.forEach((frame) => {
+    const page = frame.querySelector('.print-sheet-page');
+    if (!page) return;
+    const scale = getPrintPreviewScale(frame.clientWidth);
+    page.style.transform = `scale(${scale})`;
+    frame.style.height = `${PRINT_PAGE_HEIGHT_PX * scale}px`;
+  });
+}
+
+window.addEventListener('resize', fitPrintPreview);
 
 function beginGame(game) {
   uiState.game = game;

@@ -263,4 +263,63 @@ describe('Leaderboard Migration & Board Separation', () => {
     assert.deepEqual(loadLeaderboard('real', storage), []);
     assert.equal(loadLeaderboard('digital', storage).length, 1);
   });
+
+  it('regression: legacy entry survives an empty Digital board and repeated home loads', () => {
+    const storage = createMemoryStorage();
+    storage.setItem(DIGITAL_LEADERBOARD_STORAGE_KEY, '[]');
+    storage.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify([
+      { id: 'legacy-211', name: 'Player 1', score: 211, mode: 'solo', date: 'Dec 21, 2026', timestamp: 10 },
+    ]));
+
+    // First home load migrates; starting a Digital game and returning home
+    // reloads the board and must still show the entry.
+    assert.deepEqual(loadLeaderboard('digital', storage).map((entry) => entry.score), [211]);
+    assert.deepEqual(loadLeaderboard('digital', storage).map((entry) => entry.score), [211]);
+    assert.equal(storage.getItem(LEADERBOARD_STORAGE_KEY), null);
+    assert.match(storage.getItem(DIGITAL_LEADERBOARD_STORAGE_KEY), /211/);
+    assert.deepEqual(loadLeaderboard('real', storage), []);
+  });
+
+  it('regression: merges legacy entries when both boards exist, without duplicates', () => {
+    const storage = createMemoryStorage();
+    storage.setItem(DIGITAL_LEADERBOARD_STORAGE_KEY, JSON.stringify([
+      { id: 'digital-1', name: 'Digital Dana', score: 240, mode: 'solo', timestamp: 20 },
+      { id: 'shared-1', name: 'Shared', score: 200, mode: 'solo', timestamp: 15 },
+    ]));
+    storage.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify([
+      { id: 'legacy-211', name: 'Player 1', score: 211, mode: 'solo', timestamp: 10 },
+      { id: 'shared-1', name: 'Shared', score: 200, mode: 'solo', timestamp: 15 },
+    ]));
+
+    const digital = loadLeaderboard('digital', storage);
+    assert.deepEqual(digital.map((entry) => entry.id), ['digital-1', 'legacy-211', 'shared-1']);
+    assert.equal(storage.getItem(LEADERBOARD_STORAGE_KEY), null);
+  });
+
+  it('regression: corrupt Digital board falls back to the legacy board', () => {
+    const storage = createMemoryStorage();
+    storage.setItem(DIGITAL_LEADERBOARD_STORAGE_KEY, '{not json');
+    storage.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify([
+      { id: 'legacy-211', name: 'Player 1', score: 211, mode: 'solo', timestamp: 10 },
+    ]));
+
+    assert.deepEqual(loadLeaderboard('digital', storage).map((entry) => entry.score), [211]);
+    assert.deepEqual(loadLeaderboard('digital', storage).map((entry) => entry.score), [211]);
+  });
+
+  it('regression: failed migration persist still returns entries and keeps the legacy copy', () => {
+    const backing = createMemoryStorage();
+    backing.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify([
+      { id: 'legacy-211', name: 'Player 1', score: 211, mode: 'solo', timestamp: 10 },
+    ]));
+    const storage = {
+      getItem: (key) => backing.getItem(key),
+      setItem: () => { throw new Error('quota'); },
+      removeItem: (key) => backing.removeItem(key),
+    };
+
+    assert.deepEqual(loadLeaderboard('digital', storage).map((entry) => entry.score), [211]);
+    assert.ok(backing.getItem(LEADERBOARD_STORAGE_KEY), 'legacy copy kept for retry');
+    assert.deepEqual(loadLeaderboard('digital', storage).map((entry) => entry.score), [211]);
+  });
 });

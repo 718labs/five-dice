@@ -47,6 +47,18 @@ export function getPrintVariant(id) {
   return PRINT_VARIANTS.find((variant) => variant.id === id) || PRINT_VARIANTS[0];
 }
 
+// US Letter landscape at CSS pixels (11in x 8.5in at 96dpi). The screen
+// preview scales this exact page down to its container; print/PDF output
+// stays at full Letter size.
+export const PRINT_PAGE_WIDTH_PX = 1056;
+export const PRINT_PAGE_HEIGHT_PX = 816;
+
+export function getPrintPreviewScale(containerWidth) {
+  const width = Number(containerWidth);
+  if (!Number.isFinite(width) || width <= 0) return 1;
+  return Math.min(1, width / PRINT_PAGE_WIDTH_PX);
+}
+
 const ROWS = [
   { type: 'section', label: 'UPPER SECTION', hint: 'Add matching dice' },
   { label: 'Ones', hint: 'Count x 1' },
@@ -148,13 +160,15 @@ export function renderPrintSheetPages(variantId) {
          <div class="sheet-cut-line" aria-hidden="true"><span>Cut here</span></div>
          ${renderSheetCard('standard', `${sideLabel} right`)}`;
     return `
-      <section class="print-sheet-page ${colorClass} print-sheet-${variant.layout}" aria-label="${escapeHtml(variant.title)} ${sideLabel}">
-        <div class="print-sheet-cards">${cards}</div>
-        <p class="print-sheet-instruction">
-          ${sideLabel} · Print double-sided, flip on long edge.
-          ${variant.layout === 'standard' ? 'Cut on the dashed center line after printing.' : 'One card per side; six games per card.'}
-        </p>
-      </section>`;
+      <div class="print-sheet-preview-frame">
+        <section class="print-sheet-page ${colorClass} print-sheet-${variant.layout}" aria-label="${escapeHtml(variant.title)} ${sideLabel}">
+          <div class="print-sheet-cards">${cards}</div>
+          <p class="print-sheet-instruction">
+            ${sideLabel} · Print double-sided, flip on long edge.
+            ${variant.layout === 'standard' ? 'Cut on the dashed center line after printing.' : 'One card per side; six games per card.'}
+          </p>
+        </section>
+      </div>`;
   }).join('');
 
   return `<div class="print-sheet-pages" data-print-variant="${variant.id}">${sides}</div>`;
@@ -188,6 +202,8 @@ function palette(color) {
         pale: [248, 250, 252],
         white: [255, 255, 255],
         black: [15, 23, 42],
+        grandText: [15, 23, 42],
+        grandHint: [71, 85, 105],
       }
     : {
         navy: [0, 0, 0],
@@ -200,6 +216,9 @@ function palette(color) {
         pale: [247, 247, 247],
         white: [255, 255, 255],
         black: [0, 0, 0],
+        // The B&W grand-total band is dark grey, so its label/hint are white.
+        grandText: [255, 255, 255],
+        grandHint: [235, 235, 235],
       };
 }
 
@@ -331,8 +350,16 @@ function drawCard(commands, { x, y, width, height, layout, colors }) {
     commands.push(colorCommand(fill));
     rect(commands, tableX, rowY, tableWidth, rowHeight, true, false);
 
-    const labelColor = row.type === 'section' ? colors.white : colors.black;
-    const hintColor = row.type === 'section' ? colors.white : colors.slate;
+    const labelColor = row.type === 'section'
+      ? colors.white
+      : row.type === 'grand'
+        ? colors.grandText
+        : colors.black;
+    const hintColor = row.type === 'section'
+      ? colors.white
+      : row.type === 'grand'
+        ? colors.grandHint
+        : colors.slate;
     commands.push(colorCommand(labelColor));
     const labelSize = layout === 'large' ? 10.5 : 9.2;
     const labelY = rowY + rowHeight - (layout === 'large' ? 8 : 7.4);

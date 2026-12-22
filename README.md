@@ -27,8 +27,9 @@ Live site: https://718labs.github.io/five-dice/
   Solo and multiplayer scores share a board within each kind of play; old
   unified-board entries migrate to Digital Dice.
 - **Printable score sheets:** Standard two-cards-per-side and Large Print
-  one-card-per-side layouts, each in color and black-and-white. Print from
-  the browser or download a two-page US Letter landscape PDF.
+  one-card-per-side layouts, each in color and black-and-white. The on-screen
+  preview scales each side to fit; print from the browser or download a
+  two-page US Letter landscape PDF.
 - **Rules & Style Guide:** Built-in How to Play and Design Tokens views.
 - **Responsive layout:** Phone, tablet, and desktop.
 

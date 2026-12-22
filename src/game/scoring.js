@@ -421,18 +421,49 @@ function leaderboardStorageKey(board) {
 }
 
 function readStoredLeaderboard(storage, key, board) {
-  const raw = storage.getItem(key);
+  let raw;
+  try {
+    raw = storage.getItem(key);
+  } catch {
+    return null;
+  }
   if (!raw) return null;
-  const parsed = JSON.parse(raw);
-  return sortAndCapLeaderboard(
-    (Array.isArray(parsed) ? parsed : []).map((entry) => ({ ...entry, board })),
-    LEADERBOARD_LIMIT,
-  );
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+    return sortAndCapLeaderboard(
+      parsed.map((entry) => ({ ...entry, board })),
+      LEADERBOARD_LIMIT,
+    );
+  } catch {
+    // A corrupt board must not mask a still-readable legacy board.
+    return null;
+  }
+}
+
+function mergeLeaderboardEntries(primary, secondary) {
+  const seen = new Set();
+  const merged = [];
+  for (const entry of [...(primary || []), ...(secondary || [])]) {
+    if (!entry || seen.has(entry.id)) continue;
+    seen.add(entry.id);
+    merged.push(entry);
+  }
+  return sortAndCapLeaderboard(merged, LEADERBOARD_LIMIT);
+}
+
+function persistLeaderboard(storage, entries, board) {
+  storage.setItem(leaderboardStorageKey(board), JSON.stringify(entries));
+  if (board === 'digital') storage.removeItem(LEADERBOARD_STORAGE_KEY);
 }
 
 /**
  * Loads one leaderboard board from storage. The old unified board migrates
- * into Digital Dice the first time the Digital board is read.
+ * into Digital Dice: legacy entries are merged in even if an empty/corrupt
+ * Digital board already exists, and the legacy key is removed only after
+ * the merged board persists successfully. If persisting fails, the merged
+ * entries are still returned and the legacy copy is kept for the next load,
+ * so starting/returning from a game can never make scores vanish.
  * @param {'digital' | 'real'} [board='digital']
  * @param {Storage | null} [storage]
  */
@@ -444,26 +475,34 @@ export function loadLeaderboard(board = 'digital', storage = getDefaultStorage()
   }
   if (!storage) return [];
   const normalizedBoard = normalizeLeaderboardBoard(board);
-  try {
-    const current = readStoredLeaderboard(storage, leaderboardStorageKey(normalizedBoard), normalizedBoard);
-    if (current) return current;
+  const current = readStoredLeaderboard(storage, leaderboardStorageKey(normalizedBoard), normalizedBoard);
 
-    if (normalizedBoard === 'digital') {
-      const legacy = readStoredLeaderboard(storage, LEADERBOARD_STORAGE_KEY, 'digital');
-      if (legacy) {
-        storage.setItem(DIGITAL_LEADERBOARD_STORAGE_KEY, JSON.stringify(legacy));
-        storage.removeItem(LEADERBOARD_STORAGE_KEY);
-        return legacy;
+  if (normalizedBoard === 'digital') {
+    const legacy = readStoredLeaderboard(storage, LEADERBOARD_STORAGE_KEY, 'digital');
+    if (legacy && legacy.length) {
+      const merged = mergeLeaderboardEntries(current, legacy);
+      try {
+        persistLeaderboard(storage, merged, 'digital');
+      } catch {
+        // Keep the legacy key so migration retries on the next load.
+      }
+      return merged;
+    }
+    if (legacy) {
+      // Empty legacy board: tidy it away once a Digital board exists.
+      try {
+        if (current) storage.removeItem(LEADERBOARD_STORAGE_KEY);
+      } catch {
+        // Ignore storage errors gracefully.
       }
     }
-    return [];
-  } catch {
-    return [];
   }
+  return current || [];
 }
 
 /**
- * Persists one sorted/capped leaderboard board.
+ * Persists one sorted/capped leaderboard board. Saving Digital first merges
+ * any unmigrated legacy entries so a save can never delete them unseen.
  * @param {Array<object>} entries
  * @param {'digital' | 'real'} [board='digital']
  * @param {Storage | null} [storage]
@@ -474,16 +513,22 @@ export function saveLeaderboard(entries, board = 'digital', storage = getDefault
     board = 'digital';
   }
   const normalizedBoard = normalizeLeaderboardBoard(board);
-  const capped = sortAndCapLeaderboard(
-    entries.map((entry) => ({ ...entry, board: normalizedBoard })),
+  let capped = sortAndCapLeaderboard(
+    (Array.isArray(entries) ? entries : []).map((entry) => ({ ...entry, board: normalizedBoard })),
     LEADERBOARD_LIMIT,
   );
+  if (storage && normalizedBoard === 'digital') {
+    const legacy = readStoredLeaderboard(storage, LEADERBOARD_STORAGE_KEY, 'digital');
+    if (legacy && legacy.length) {
+      capped = mergeLeaderboardEntries(capped, legacy);
+    }
+  }
   if (storage) {
     try {
-      storage.setItem(leaderboardStorageKey(normalizedBoard), JSON.stringify(capped));
-      if (normalizedBoard === 'digital') storage.removeItem(LEADERBOARD_STORAGE_KEY);
+      persistLeaderboard(storage, capped, normalizedBoard);
     } catch {
-      // Ignore quota/storage errors gracefully.
+      // Ignore quota/storage errors gracefully; legacy key stays if the
+      // Digital write failed because persist removes it only after setItem.
     }
   }
   return capped;

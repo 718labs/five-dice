@@ -52,7 +52,9 @@ Live site: https://718labs.github.io/five-dice/
 - Separate local **Digital Dice Top 10** and **Real Dice Top 10** boards.
   Solo and multiplayer results share a board within each kind of play.
 - Existing entries from the old unified leaderboard migrate to the Digital
-  Dice board.
+  Dice board. Migration merges legacy entries even if an empty or corrupt
+  Digital board exists, and removes the legacy key only after the merged
+  board persists, so returning home never loses migrated scores.
 - Clear/reset is scoped to the selected board.
 - Final standings use competition ranking and mark tied winners.
 
@@ -64,7 +66,9 @@ Live site: https://718labs.github.io/five-dice/
   front and back make twelve games.
 - Each layout is available in color and black-and-white.
 - Browser print view uses exact Letter landscape print CSS and prints only
-  the two score-sheet sides.
+  the two score-sheet sides. On screen, each exact Letter side scales down
+  to fit its preview container at desktop and phone widths, with both
+  cards, totals, and footer visible and no horizontal scrolling.
 - Downloadable two-page PDFs are provided for all four variants in
   `public/print/`.
 - Sheets include Five Dice branding, name/date fields, all 13 categories,

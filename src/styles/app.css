@@ -158,6 +158,8 @@ button {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 /* Cards */
@@ -1617,6 +1619,7 @@ button {
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-md);
+  flex-wrap: wrap;
   margin-bottom: var(--space-lg);
 }
 
@@ -1625,7 +1628,7 @@ button {
 }
 
 .print-preview-scroll {
-  overflow-x: auto;
+  overflow: hidden;
   padding-bottom: var(--space-sm);
 }
 
@@ -1633,7 +1636,19 @@ button {
   display: flex;
   flex-direction: column;
   gap: var(--space-xl);
-  min-width: 760px;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Screen-only frame: reserves the scaled Letter aspect ratio while JS
+   transforms the exact 11in page down to the container width. */
+.print-sheet-preview-frame {
+  position: relative;
+  width: 100%;
+  max-width: 11in;
+  aspect-ratio: 11 / 8.5;
+  margin: 0 auto;
+  overflow: hidden;
 }
 
 .print-sheet-page {
@@ -1645,10 +1660,14 @@ button {
   --sheet-slate: #475569;
   --sheet-line: #94A3B8;
   --sheet-pale: #F8FAFC;
-  position: relative;
+  position: absolute;
+  top: 0;
+  left: 0;
+  flex: none;
   width: 11in;
   height: 8.5in;
   padding: 0.25in 0.25in 0.42in;
+  transform-origin: top left;
   background: #FFF;
   color: #0F172A;
   box-shadow: 0 12px 32px rgba(2, 6, 23, 0.35);
@@ -1677,6 +1696,7 @@ button {
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
   padding: 0 0.14in 0.08in;
   border: 1.2px solid var(--sheet-line);
   border-radius: 0.18in;
@@ -1685,6 +1705,7 @@ button {
 }
 
 .sheet-card-header {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1770,8 +1791,9 @@ button {
 }
 
 .sheet-table {
+  flex: 1 1 auto;
+  min-height: 0;
   width: 100%;
-  height: 100%;
   border-collapse: collapse;
   table-layout: fixed;
   font-family: Arial, Helvetica, sans-serif;
@@ -1780,7 +1802,7 @@ button {
 .sheet-table th,
 .sheet-table td {
   border: 0.65px solid var(--sheet-line);
-  padding: 2.2pt 6pt;
+  padding: 1pt 6pt;
   vertical-align: middle;
 }
 
@@ -1807,7 +1829,7 @@ button {
 .sheet-row-label,
 .sheet-row-hint {
   display: block;
-  line-height: 1.12;
+  line-height: 1.05;
 }
 
 .sheet-row-label {
@@ -1815,14 +1837,14 @@ button {
 }
 
 .sheet-row-hint {
-  margin-top: 1pt;
+  margin-top: 0;
   color: var(--sheet-slate);
   font-size: 6.5pt;
   font-weight: 400;
 }
 
-.sheet-card-large .sheet-row-label { font-size: 10.5pt; }
-.sheet-card-large .sheet-row-hint { font-size: 7.4pt; }
+.sheet-card-large .sheet-row-label { font-size: 10pt; }
+.sheet-card-large .sheet-row-hint { font-size: 7pt; }
 
 .sheet-row:nth-child(even) td,
 .sheet-row:nth-child(even) th {
@@ -1861,6 +1883,15 @@ button {
   font-size: 10.5pt;
 }
 
+.sheet-bw .sheet-row-grand th,
+.sheet-bw .sheet-row-grand td {
+  color: #FFF;
+}
+
+.sheet-bw .sheet-row-grand .sheet-row-hint {
+  color: #EBEBEB;
+}
+
 .sheet-tally-cell span {
   display: inline-block;
   width: 0.14in;
@@ -1871,6 +1902,7 @@ button {
 }
 
 .sheet-card-footer {
+  flex: none;
   display: flex;
   justify-content: space-between;
   gap: 0.16in;
@@ -1912,6 +1944,38 @@ button {
   color: var(--sheet-slate);
   font-size: 8pt;
   text-align: center;
+}
+
+@media (max-width: 640px) {
+  .card {
+    padding: var(--space-lg);
+  }
+
+  .print-preview-card,
+  .print-controls {
+    padding: var(--space-md);
+  }
+
+  .lb-name {
+    max-width: 120px;
+  }
+
+  .lb-sub {
+    flex-wrap: wrap;
+  }
+
+  .leaderboard-header {
+    flex-wrap: wrap;
+  }
+
+  .hero-brand {
+    gap: var(--space-md);
+  }
+
+  .brand-logo-lg {
+    width: 52px;
+    height: 52px;
+  }
 }
 
 /* Exact print output */
@@ -1966,10 +2030,22 @@ button {
     min-width: 0;
   }
 
+  .print-sheet-preview-frame {
+    position: static;
+    width: 11in;
+    max-width: none;
+    height: auto !important;
+    aspect-ratio: auto;
+    margin: 0;
+    overflow: visible;
+  }
+
   .print-sheet-page {
+    position: static;
     width: 11in;
     height: 8.5in;
     margin: 0;
+    transform: none !important;
     box-shadow: none;
     break-after: page;
     page-break-after: always;
@@ -1977,7 +2053,7 @@ button {
     -webkit-print-color-adjust: exact;
   }
 
-  .print-sheet-page:last-child {
+  .print-sheet-preview-frame:last-child .print-sheet-page {
     break-after: auto;
     page-break-after: auto;
   }
