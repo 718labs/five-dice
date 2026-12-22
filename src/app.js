@@ -47,10 +47,13 @@ import {
 } from './game/state.js';
 
 import {
+  MULTIPLAYER_PLAYER_COUNTS,
   PRINT_PAGE_HEIGHT_PX,
   PRINT_VARIANTS,
+  getMultiplayerPrintVariant,
   getPrintPreviewScale,
   getPrintVariant,
+  normalizeMultiplayerPlayerCount,
   renderPrintSheetPages,
 } from './print/sheets.js';
 
@@ -142,6 +145,7 @@ const uiState = {
   handoffMessage: null,
   resultsSavedForCurrentGame: false,
   printVariantId: 'standard-color',
+  printMultiplayerCount: 6,
 };
 
 const appRoot = document.getElementById('app');
@@ -514,7 +518,7 @@ function renderHomeView() {
       id: 'print',
       icon: ICONS.printer,
       title: 'Printable Score Sheets',
-      text: 'Standard and large-print sheets, color or black-and-white.',
+      text: 'Standard, large-print, and multiplayer sheets for 2–6 players.',
       action: 'go-print',
     },
   ];
@@ -977,6 +981,17 @@ function renderRulesView() {
 
 function renderPrintView() {
   const selected = getPrintVariant(uiState.printVariantId);
+  const multiplayerCount = normalizeMultiplayerPlayerCount(uiState.printMultiplayerCount);
+  const variants = [
+    ...PRINT_VARIANTS,
+    getMultiplayerPrintVariant(multiplayerCount, true),
+    getMultiplayerPrintVariant(multiplayerCount, false),
+  ];
+  const selectedDescription = selected.layout === 'multiplayer'
+    ? `One ${selected.playerCount}-player game per side, second game on the back.`
+    : selected.layout === 'standard'
+      ? 'Two sides, twelve games per sheet.'
+      : 'Two sides, twelve games per sheet.';
   return `
     ${renderTopbar()}
     <main class="print-view">
@@ -985,7 +1000,7 @@ function renderPrintView() {
           <div>
             <span class="badge badge-amber">Printable Score Sheets</span>
             <h1 class="h1-title">Print fresh Five Dice cards</h1>
-            <p>US Letter landscape, two sides, twelve games per sheet. Print double-sided and flip on the long edge.</p>
+            <p>US Letter landscape, two sides. ${escapeHtml(selectedDescription)} Print double-sided and flip on the long edge.</p>
           </div>
           <button type="button" class="btn btn-primary" data-action="print-selected-sheet">
             ${ICONS.printer}<span>Print ${escapeHtml(selected.shortTitle)}</span>
@@ -993,7 +1008,7 @@ function renderPrintView() {
         </div>
 
         <div class="print-variant-grid" role="radiogroup" aria-label="Score sheet variant">
-          ${PRINT_VARIANTS.map((variant) => `
+          ${variants.map((variant) => `
             <article class="print-variant-card ${variant.id === selected.id ? 'active' : ''}">
               <button
                 type="button"
@@ -1016,9 +1031,28 @@ function renderPrintView() {
           `).join('')}
         </div>
 
+        <div class="print-player-count ${selected.layout === 'multiplayer' ? 'active' : ''}">
+          <div>
+            <strong>Multiplayer players</strong>
+            <span>Choose 2–6. Columns widen automatically for smaller groups.</span>
+          </div>
+          <div class="print-player-count-options" role="radiogroup" aria-label="Multiplayer player count">
+            ${MULTIPLAYER_PLAYER_COUNTS.map((count) => `
+              <button
+                type="button"
+                role="radio"
+                aria-checked="${count === multiplayerCount}"
+                class="print-player-count-btn ${count === multiplayerCount ? 'active' : ''}"
+                data-action="set-print-player-count"
+                data-count="${count}"
+              >${count}</button>
+            `).join('')}
+          </div>
+        </div>
+
         <div class="print-instructions">
           <strong>Printing tips</strong>
-          <span>Choose US Letter, landscape, double-sided, flip on long edge, and 100% scale. Standard sheets cut into four cards; large-print sheets stay whole.</span>
+          <span>Choose US Letter, landscape, double-sided, flip on long edge, and 100% scale. Standard sheets cut into four cards; large-print and multiplayer sheets stay whole, with a second game on the back.</span>
         </div>
       </section>
 
@@ -1476,10 +1510,25 @@ appRoot.addEventListener('click', (event) => {
       render();
       break;
     }
-    case 'set-print-variant':
-      uiState.printVariantId = getPrintVariant(trigger.dataset.variant).id;
+    case 'set-print-variant': {
+      const variant = getPrintVariant(trigger.dataset.variant);
+      uiState.printVariantId = variant.id;
+      if (variant.layout === 'multiplayer') {
+        uiState.printMultiplayerCount = variant.playerCount;
+      }
       render();
       break;
+    }
+    case 'set-print-player-count': {
+      const count = normalizeMultiplayerPlayerCount(trigger.dataset.count);
+      uiState.printMultiplayerCount = count;
+      const selected = getPrintVariant(uiState.printVariantId);
+      if (selected.layout === 'multiplayer') {
+        uiState.printVariantId = getMultiplayerPrintVariant(count, selected.color).id;
+      }
+      render();
+      break;
+    }
     case 'print-selected-sheet':
       window.print();
       break;

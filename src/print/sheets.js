@@ -43,8 +43,43 @@ export const PRINT_VARIANTS = Object.freeze([
   },
 ]);
 
+export const MULTIPLAYER_PLAYER_COUNTS = Object.freeze([2, 3, 4, 5, 6]);
+
+export function normalizeMultiplayerPlayerCount(value) {
+  const count = Number.parseInt(value, 10);
+  if (!Number.isFinite(count)) return 6;
+  return Math.min(6, Math.max(2, count));
+}
+
+export function getMultiplayerPrintVariant(playerCount, color = true) {
+  const count = normalizeMultiplayerPlayerCount(playerCount);
+  const isColor = Boolean(color);
+  return {
+    id: `multiplayer-${count}-${isColor ? 'color' : 'bw'}`,
+    layout: 'multiplayer',
+    color: isColor,
+    playerCount: count,
+    title: `Multiplayer ${count} Players — ${isColor ? 'Color' : 'Black & White'}`,
+    shortTitle: `Multiplayer ${count} Players ${isColor ? 'Color' : 'B&W'}`,
+    description: `One ${count}-player game per side, with a named column for each player.`,
+    filename: `five-dice-score-sheets-multiplayer-${count}-players-${isColor ? 'color' : 'black-white'}.pdf`,
+  };
+}
+
+export const MULTIPLAYER_PRINT_VARIANTS = Object.freeze(
+  MULTIPLAYER_PLAYER_COUNTS.flatMap((count) => [
+    getMultiplayerPrintVariant(count, true),
+    getMultiplayerPrintVariant(count, false),
+  ]),
+);
+
+export const ALL_PRINT_VARIANTS = Object.freeze([
+  ...PRINT_VARIANTS,
+  ...MULTIPLAYER_PRINT_VARIANTS,
+]);
+
 export function getPrintVariant(id) {
-  return PRINT_VARIANTS.find((variant) => variant.id === id) || PRINT_VARIANTS[0];
+  return ALL_PRINT_VARIANTS.find((variant) => variant.id === id) || PRINT_VARIANTS[0];
 }
 
 // US Letter landscape at CSS pixels (11in x 8.5in at 96dpi). The screen
@@ -91,11 +126,16 @@ function escapeHtml(value) {
     .replaceAll('"', '&quot;');
 }
 
-function renderSheetCard(layout, sideLabel) {
-  const columns = layout === 'large' ? 6 : 3;
-  const gameHeaders = Array.from(
+function renderSheetCard(layout, sideLabel, playerCount = 6) {
+  const isMultiplayer = layout === 'multiplayer';
+  const columns = isMultiplayer
+    ? normalizeMultiplayerPlayerCount(playerCount)
+    : layout === 'large' ? 6 : 3;
+  const columnHeaders = Array.from(
     { length: columns },
-    (_, index) => `<th class="sheet-game-head">Game ${index + 1}</th>`,
+    (_, index) => isMultiplayer
+      ? `<th class="sheet-player-head"><span><i aria-hidden="true"></i>Player ${index + 1}</span><b aria-hidden="true"></b></th>`
+      : `<th class="sheet-game-head">Game ${index + 1}</th>`,
   ).join('');
   const rows = ROWS.map((row) => {
     const cells = Array.from({ length: columns }, () => {
@@ -114,33 +154,38 @@ function renderSheetCard(layout, sideLabel) {
         ${cells}
       </tr>`;
   }).join('');
+  const categoryWidth = isMultiplayer
+    ? columns <= 3 ? 28 : columns === 4 ? 25 : 22
+    : null;
+  const headerFields = isMultiplayer
+    ? `<span>Date <b></b></span><span>First player <b></b></span><span>Winner <b></b></span>`
+    : `<span>Name <b></b></span><span>Date <b></b></span>`;
 
   return `
-    <article class="sheet-card sheet-card-${layout}" aria-label="Five Dice scorecard ${sideLabel}">
+    <article class="sheet-card sheet-card-${layout}" ${isMultiplayer ? `data-player-count="${columns}"` : ''} aria-label="Five Dice ${isMultiplayer ? `${columns}-player multiplayer ` : ''}scorecard ${sideLabel}">
       <header class="sheet-card-header">
         <div class="sheet-brand">
           <span class="sheet-dice-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
           <span>
             <strong>Five Dice</strong>
-            <small>Scorecard</small>
+            <small>${isMultiplayer ? 'Multiplayer Scorecard' : 'Scorecard'}</small>
           </span>
         </div>
-        <div class="sheet-player-fields">
-          <span>Name <b></b></span>
-          <span>Date <b></b></span>
+        <div class="sheet-player-fields ${isMultiplayer ? 'sheet-multiplayer-fields' : ''}">
+          ${headerFields}
         </div>
       </header>
       <table class="sheet-table">
         <thead>
           <tr>
-            <th class="sheet-category-head">Category</th>
-            ${gameHeaders}
+            <th class="sheet-category-head" ${categoryWidth ? `style="width:${categoryWidth}%"` : ''}>Category</th>
+            ${columnHeaders}
           </tr>
         </thead>
         <tbody>${rows}</tbody>
       </table>
       <footer class="sheet-card-footer">
-        <span>Upper bonus: 35 at 63+. Extra Five Dice: +100 each.</span>
+        <span>Upper bonus: 35 at 63+. Extra Five Dice: +100 each.${isMultiplayer ? ' Circle the first player in the column header.' : ''}</span>
         <span>718labs.github.io/five-dice</span>
       </footer>
     </article>`;
@@ -154,9 +199,11 @@ export function renderPrintSheetPages(variantId) {
   const variant = getPrintVariant(variantId);
   const colorClass = variant.color ? 'sheet-color' : 'sheet-bw';
   const sides = ['Side A', 'Side B'].map((sideLabel) => {
-    const cards = variant.layout === 'large'
-      ? renderSheetCard('large', sideLabel)
-      : `${renderSheetCard('standard', `${sideLabel} left`)}
+    const cards = variant.layout === 'multiplayer'
+      ? renderSheetCard('multiplayer', sideLabel, variant.playerCount)
+      : variant.layout === 'large'
+        ? renderSheetCard('large', sideLabel)
+        : `${renderSheetCard('standard', `${sideLabel} left`)}
          <div class="sheet-cut-line" aria-hidden="true"><span>Cut here</span></div>
          ${renderSheetCard('standard', `${sideLabel} right`)}`;
     return `
@@ -165,7 +212,11 @@ export function renderPrintSheetPages(variantId) {
           <div class="print-sheet-cards">${cards}</div>
           <p class="print-sheet-instruction">
             ${sideLabel} · Print double-sided, flip on long edge.
-            ${variant.layout === 'standard' ? 'Cut on the dashed center line after printing.' : 'One card per side; six games per card.'}
+            ${variant.layout === 'standard'
+              ? 'Cut on the dashed center line after printing.'
+              : variant.layout === 'multiplayer'
+                ? `One ${variant.playerCount}-player game per side; second game on the back.`
+                : 'One card per side; six games per card.'}
           </p>
         </section>
       </div>`;
@@ -294,17 +345,22 @@ function drawDieMark(commands, x, y, size, colors) {
   }
 }
 
-function drawCard(commands, { x, y, width, height, layout, colors }) {
-  const columns = layout === 'large' ? 6 : 3;
-  const labelWidth = layout === 'large' ? 218 : 148;
+function drawCard(commands, { x, y, width, height, layout, colors, playerCount = 6 }) {
+  const isMultiplayer = layout === 'multiplayer';
+  const columns = isMultiplayer
+    ? normalizeMultiplayerPlayerCount(playerCount)
+    : layout === 'large' ? 6 : 3;
+  const labelWidth = isMultiplayer
+    ? columns <= 3 ? 205 : columns === 4 ? 185 : 165
+    : layout === 'large' ? 218 : 148;
   const tableX = x + 12;
   const tableWidth = width - 24;
   const gameWidth = (tableWidth - labelWidth) / columns;
-  const headerHeight = layout === 'large' ? 52 : 48;
+  const headerHeight = layout === 'large' || isMultiplayer ? 52 : 48;
   const footerHeight = 20;
   const tableTop = y + height - headerHeight;
   const tableBottom = y + footerHeight;
-  const headerRowHeight = layout === 'large' ? 22 : 20;
+  const headerRowHeight = isMultiplayer ? 34 : layout === 'large' ? 22 : 20;
   const rowHeight = (tableTop - headerRowHeight - tableBottom) / ROWS.length;
 
   commands.push(colorCommand(colors.white), colorCommand(colors.line, true), '1 w');
@@ -316,27 +372,67 @@ function drawCard(commands, { x, y, width, height, layout, colors }) {
   rect(commands, x + 1, y + height - headerHeight, width - 2, 14, true, false);
   drawDieMark(commands, x + 14, y + height - headerHeight + 9, headerHeight - 18, colors);
   commands.push(colorCommand(colors.white));
-  text(commands, 'Five Dice', x + 58, y + height - 25, layout === 'large' ? 20 : 18, 'F2');
-  text(commands, 'SCORECARD', x + 59, y + height - 39, 7.5, 'F2');
+  text(commands, 'Five Dice', x + 58, y + height - 25, layout === 'large' || isMultiplayer ? 20 : 18, 'F2');
+  text(commands, isMultiplayer ? 'MULTIPLAYER SCORECARD' : 'SCORECARD', x + 59, y + height - 39, isMultiplayer ? 6.8 : 7.5, 'F2');
 
   const fieldY = y + height - 29;
-  const nameX = x + width - (layout === 'large' ? 330 : 190);
-  const dateX = x + width - (layout === 'large' ? 150 : 92);
   commands.push(colorCommand(colors.white));
-  text(commands, 'Name', nameX, fieldY, 9, 'F2');
-  text(commands, 'Date', dateX, fieldY, 9, 'F2');
-  commands.push(colorCommand(colors.white, true), '0.8 w');
-  line(commands, nameX + 34, fieldY - 2, dateX - 12, fieldY - 2);
-  line(commands, dateX + 30, fieldY - 2, x + width - 14, fieldY - 2);
+  if (isMultiplayer) {
+    const fields = [
+      { label: 'Date', x: x + width - 430, lineWidth: 72 },
+      { label: 'First player', x: x + width - 292, lineWidth: 72 },
+      { label: 'Winner', x: x + width - 145, lineWidth: 78 },
+    ];
+    for (const field of fields) {
+      text(commands, field.label, field.x, fieldY, 8.5, 'F2');
+      const labelWidthEstimate = field.label.length * 5;
+      commands.push(colorCommand(colors.white, true), '0.8 w');
+      line(
+        commands,
+        field.x + labelWidthEstimate + 5,
+        fieldY - 2,
+        field.x + labelWidthEstimate + 5 + field.lineWidth,
+        fieldY - 2,
+      );
+      commands.push(colorCommand(colors.white));
+    }
+  } else {
+    const nameX = x + width - (layout === 'large' ? 330 : 190);
+    const dateX = x + width - (layout === 'large' ? 150 : 92);
+    text(commands, 'Name', nameX, fieldY, 9, 'F2');
+    text(commands, 'Date', dateX, fieldY, 9, 'F2');
+    commands.push(colorCommand(colors.white, true), '0.8 w');
+    line(commands, nameX + 34, fieldY - 2, dateX - 12, fieldY - 2);
+    line(commands, dateX + 30, fieldY - 2, x + width - 14, fieldY - 2);
+  }
 
   // Table header.
   commands.push(colorCommand(colors.emeraldLight));
   rect(commands, tableX, tableTop - headerRowHeight, tableWidth, headerRowHeight, true, false);
   commands.push(colorCommand(colors.black));
-  text(commands, 'Category', tableX + 8, tableTop - 15, layout === 'large' ? 10 : 9, 'F2');
+  text(
+    commands,
+    'Category',
+    tableX + 8,
+    tableTop - (isMultiplayer ? 21 : 15),
+    layout === 'large' || isMultiplayer ? 10 : 9,
+    'F2',
+  );
   for (let column = 0; column < columns; column += 1) {
-    const cx = tableX + labelWidth + gameWidth * (column + 0.5);
-    text(commands, `Game ${column + 1}`, cx, tableTop - 15, layout === 'large' ? 10 : 9, 'F2', 'center');
+    const cellX = tableX + labelWidth + gameWidth * column;
+    const cx = cellX + gameWidth / 2;
+    if (isMultiplayer) {
+      // Small circle to mark the first player, then the name writing line.
+      commands.push(colorCommand(colors.slate, true), '0.8 w');
+      circle(commands, cellX + 13, tableTop - 12, 4.5, false);
+      commands.push(colorCommand(colors.black));
+      text(commands, `Player ${column + 1}`, cx + 5, tableTop - 15, 9.5, 'F2', 'center');
+      commands.push(colorCommand(colors.slate, true), '0.7 w');
+      line(commands, cellX + 10, tableTop - 27, cellX + gameWidth - 10, tableTop - 27);
+      commands.push(colorCommand(colors.black));
+    } else {
+      text(commands, `Game ${column + 1}`, cx, tableTop - 15, layout === 'large' ? 10 : 9, 'F2', 'center');
+    }
   }
 
   ROWS.forEach((row, rowIndex) => {
@@ -361,12 +457,12 @@ function drawCard(commands, { x, y, width, height, layout, colors }) {
         ? colors.grandHint
         : colors.slate;
     commands.push(colorCommand(labelColor));
-    const labelSize = layout === 'large' ? 10.5 : 9.2;
-    const labelY = rowY + rowHeight - (layout === 'large' ? 8 : 7.4);
+    const labelSize = layout === 'large' || isMultiplayer ? 10.5 : 9.2;
+    const labelY = rowY + rowHeight - (layout === 'large' || isMultiplayer ? 8 : 7.4);
     text(commands, row.label, tableX + 8, labelY, row.type === 'grand' ? labelSize + 1 : labelSize, 'F2');
     commands.push(colorCommand(hintColor));
     const hintX = tableX + 8;
-    const hintSize = layout === 'large' ? 7.4 : 6.4;
+    const hintSize = layout === 'large' || isMultiplayer ? 7.4 : 6.4;
     // Keep long hints inside the label column on the standard card.
     const hint = layout === 'standard' && row.hint.length > 18
       ? row.hint.replace('Ones through Sixes', 'Ones-Sixes').replace('Tally each extra: +100', 'Tally: +100 each')
@@ -377,9 +473,15 @@ function drawCard(commands, { x, y, width, height, layout, colors }) {
       commands.push(colorCommand(colors.slate, true), '0.65 w');
       for (let column = 0; column < columns; column += 1) {
         const cellX = tableX + labelWidth + gameWidth * column;
+        const boxSize = Math.min(isMultiplayer ? 11 : 10, rowHeight - 6);
+        const tallyGap = isMultiplayer
+          ? Math.max(4, Math.min(18, (gameWidth - boxSize * 4) / 5))
+          : 4;
+        const tallyStart = isMultiplayer
+          ? cellX + (gameWidth - (boxSize * 4 + tallyGap * 3)) / 2
+          : cellX + 7;
         for (let tally = 0; tally < 4; tally += 1) {
-          const boxSize = Math.min(10, rowHeight - 6);
-          const boxX = cellX + 7 + tally * (boxSize + 4);
+          const boxX = tallyStart + tally * (boxSize + tallyGap);
           if (boxX + boxSize < cellX + gameWidth - 3) {
             rect(commands, boxX, rowY + (rowHeight - boxSize) / 2, boxSize, boxSize, false, true);
           }
@@ -403,7 +505,7 @@ function drawCard(commands, { x, y, width, height, layout, colors }) {
   }
 
   commands.push(colorCommand(colors.slate));
-  text(commands, 'Upper bonus: 35 at 63+. Extra Five Dice: +100 each.', x + 14, y + 8, 7.2, 'F1');
+  text(commands, isMultiplayer ? 'Upper bonus: 35 at 63+. Extra Five Dice: +100 each. Circle the first player.' : 'Upper bonus: 35 at 63+. Extra Five Dice: +100 each.', x + 14, y + 8, 7.2, 'F1');
   text(commands, '718labs.github.io/five-dice', x + width - 14, y + 8, 7.2, 'F2', 'right');
 }
 
@@ -416,14 +518,15 @@ function drawPage(variant, sideLabel) {
   const margin = 24;
   const cardY = 34;
   const cardHeight = PAGE_HEIGHT - cardY - 24;
-  if (variant.layout === 'large') {
+  if (variant.layout === 'large' || variant.layout === 'multiplayer') {
     drawCard(commands, {
       x: margin,
       y: cardY,
       width: PAGE_WIDTH - margin * 2,
       height: cardHeight,
-      layout: 'large',
+      layout: variant.layout,
       colors,
+      playerCount: variant.playerCount,
     });
   } else {
     const gap = 24;
@@ -446,7 +549,9 @@ function drawPage(variant, sideLabel) {
   commands.push(colorCommand(colors.slate));
   const instruction = variant.layout === 'standard'
     ? `${sideLabel} - Print double-sided, flip on long edge. Cut on the dashed center line.`
-    : `${sideLabel} - Print double-sided, flip on long edge. One card per side.`;
+    : variant.layout === 'multiplayer'
+      ? `${sideLabel} - Print double-sided, flip on long edge. One ${variant.playerCount}-player game per side.`
+      : `${sideLabel} - Print double-sided, flip on long edge. One card per side.`;
   text(commands, instruction, PAGE_WIDTH / 2, 16, 8, 'F1', 'center');
   return commands.join('\n');
 }

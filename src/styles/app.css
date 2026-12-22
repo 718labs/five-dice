@@ -1535,7 +1535,13 @@ button {
 
 @media (min-width: 640px) {
   .print-variant-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 980px) {
+  .print-variant-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -1596,6 +1602,77 @@ button {
 
 .print-variant-preview.bw i {
   background: linear-gradient(180deg, #000 0 22%, #E5E5E5 22% 38%, #FFF 38% 82%, #737373 82%);
+}
+
+.print-variant-preview.multiplayer i {
+  background:
+    linear-gradient(90deg, rgba(15, 23, 42, 0.16) 0 22%, transparent 22%),
+    repeating-linear-gradient(90deg, transparent 0 34px, rgba(100, 116, 139, 0.45) 34px 35px),
+    linear-gradient(180deg, #0F172A 0 22%, #D1FAE5 22% 38%, #F8FAFC 38% 82%, #F59E0B 82%);
+}
+
+.print-variant-preview.multiplayer.bw i {
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.14) 0 22%, transparent 22%),
+    repeating-linear-gradient(90deg, transparent 0 34px, rgba(80, 80, 80, 0.45) 34px 35px),
+    linear-gradient(180deg, #000 0 22%, #E5E5E5 22% 38%, #FFF 38% 82%, #737373 82%);
+}
+
+.print-player-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-lg);
+  flex-wrap: wrap;
+  margin-top: var(--space-lg);
+  padding: var(--space-md) var(--space-lg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.print-player-count.active {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.16);
+}
+
+.print-player-count strong {
+  display: block;
+  color: var(--color-ivory);
+  font-family: var(--font-display);
+  font-size: 16px;
+}
+
+.print-player-count span {
+  display: block;
+  margin-top: 3px;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.print-player-count-options {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.print-player-count-btn {
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+  color: var(--color-ivory);
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.print-player-count-btn.active {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: #111827;
 }
 
 .print-instructions {
@@ -1790,6 +1867,32 @@ button {
   width: 1.65in;
 }
 
+.sheet-card-multiplayer .sheet-brand small {
+  font-size: 6.5pt;
+  white-space: nowrap;
+}
+
+.sheet-multiplayer-fields {
+  gap: 0.14in;
+  font-size: 8.5pt;
+}
+
+.sheet-multiplayer-fields span {
+  white-space: nowrap;
+}
+
+.sheet-multiplayer-fields b {
+  width: 0.92in;
+}
+
+.sheet-multiplayer-fields span:nth-child(2) b {
+  width: 1.02in;
+}
+
+.sheet-multiplayer-fields span:nth-child(3) b {
+  width: 1.08in;
+}
+
 .sheet-table {
   flex: 1 1 auto;
   min-height: 0;
@@ -1845,6 +1948,50 @@ button {
 
 .sheet-card-large .sheet-row-label { font-size: 10pt; }
 .sheet-card-large .sheet-row-hint { font-size: 7pt; }
+.sheet-card-multiplayer .sheet-row-label { font-size: 10pt; }
+.sheet-card-multiplayer .sheet-row-hint { font-size: 7pt; }
+
+.sheet-table thead th.sheet-player-head {
+  height: 0.46in;
+  padding: 3pt 8pt 5pt;
+  vertical-align: middle;
+}
+
+.sheet-player-head span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.07in;
+  font-size: 9.5pt;
+  line-height: 1.1;
+}
+
+.sheet-player-head i {
+  display: inline-block;
+  width: 0.11in;
+  height: 0.11in;
+  flex: none;
+  border: 1px solid var(--sheet-slate);
+  border-radius: 50%;
+  background: #FFF;
+}
+
+.sheet-player-head b {
+  display: block;
+  height: 0.16in;
+  margin-top: 2pt;
+  border-bottom: 1px solid var(--sheet-slate);
+}
+
+.sheet-card-multiplayer .sheet-tally-cell {
+  text-align: center;
+}
+
+.sheet-card-multiplayer .sheet-tally-cell span {
+  width: 0.15in;
+  height: 0.15in;
+  margin: 0 0.035in;
+}
 
 .sheet-row:nth-child(even) td,
 .sheet-row:nth-child(even) th {
@@ -1954,6 +2101,19 @@ button {
   .print-preview-card,
   .print-controls {
     padding: var(--space-md);
+  }
+
+  .print-player-count {
+    align-items: stretch;
+  }
+
+  .print-player-count-options {
+    width: 100%;
+  }
+
+  .print-player-count-btn {
+    flex: 1;
+    min-width: 44px;
   }
 
   .lb-name {

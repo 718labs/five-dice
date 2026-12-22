@@ -64,14 +64,21 @@ Live site: https://718labs.github.io/five-dice/
   per card, dashed cut line; front and back make four cards / twelve games.
 - **Large Print:** US Letter landscape, one card per side, six game columns;
   front and back make twelve games.
+- **Multiplayer:** US Letter landscape, one complete game per side and a
+  second game on the back. The user chooses 2, 3, 4, 5, or 6 players
+  (default 6) before printing; player columns widen automatically for
+  smaller groups. Each column has a player-name line and a first-player
+  circle, and the header has date, first-player, and winner fields.
 - Each layout is available in color and black-and-white.
 - Browser print view uses exact Letter landscape print CSS and prints only
   the two score-sheet sides. On screen, each exact Letter side scales down
   to fit its preview container at desktop and phone widths, with both
   cards, totals, and footer visible and no horizontal scrolling.
-- Downloadable two-page PDFs are provided for all four variants in
-  `public/print/`.
-- Sheets include Five Dice branding, name/date fields, all 13 categories,
+- Downloadable two-page PDFs are provided for all fourteen variants in
+  `public/print/`: Standard and Large Print in color/B&W, plus Multiplayer
+  for each player count from 2 through 6 in color/B&W.
+- Sheets include Five Dice branding, name/date fields (multiplayer sheets
+  use player-name columns plus date/first-player/winner fields), all 13 categories,
   scoring hints, upper subtotal, 35-point bonus rule, upper total, lower
   total, Five Dice bonus tally boxes, grand total, printed site URL, and
   double-sided flip-on-long-edge instructions.

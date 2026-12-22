@@ -26,10 +26,12 @@ Live site: https://718labs.github.io/five-dice/
 - **Separate leaderboards:** Digital Dice Top 10 and Real Dice Top 10.
   Solo and multiplayer scores share a board within each kind of play; old
   unified-board entries migrate to Digital Dice.
-- **Printable score sheets:** Standard two-cards-per-side and Large Print
-  one-card-per-side layouts, each in color and black-and-white. The on-screen
-  preview scales each side to fit; print from the browser or download a
-  two-page US Letter landscape PDF.
+- **Printable score sheets:** Standard two-cards-per-side, Large Print
+  one-card-per-side, and Multiplayer one-game-per-side layouts, each in color
+  and black-and-white. Multiplayer sheets let you choose 2–6 players before
+  printing, with columns widening for smaller groups. The on-screen preview
+  scales each side to fit; print from the browser or download a two-page
+  US Letter landscape PDF.
 - **Rules & Style Guide:** Built-in How to Play and Design Tokens views.
 - **Responsive layout:** Phone, tablet, and desktop.
 
@@ -39,9 +41,12 @@ Live site: https://718labs.github.io/five-dice/
 - `public/print/five-dice-score-sheets-standard-black-white.pdf`
 - `public/print/five-dice-score-sheets-large-print-color.pdf`
 - `public/print/five-dice-score-sheets-large-print-black-white.pdf`
+- `public/print/five-dice-score-sheets-multiplayer-{2,3,4,5,6}-players-color.pdf`
+- `public/print/five-dice-score-sheets-multiplayer-{2,3,4,5,6}-players-black-white.pdf`
 
 Print double-sided on US Letter, landscape, flip on long edge, at 100% scale.
-Standard sheets cut on the dashed center line into four cards.
+Standard sheets cut on the dashed center line into four cards. Multiplayer
+sheets hold one game per side, with the second game on the back.
 
 ## Project Structure
 

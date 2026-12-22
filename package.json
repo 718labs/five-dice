@@ -1,6 +1,6 @@
 {
   "name": "five-dice",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Five Dice \u2014 digital dice, a real-dice scorekeeper, and printable score sheets built with vanilla ES modules.",
   "type": "module",
   "private": true,
