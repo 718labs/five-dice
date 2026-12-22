@@ -207,6 +207,14 @@ describe('Printable Five Dice Score Sheets', () => {
     assert.match(css, /--sheet-row-height:\s*calc\(\(var\(--sheet-table-height\) - var\(--sheet-table-head-height\)\) \/ 21\)/);
   });
 
+  it('index.html cache-busts local CSS and JavaScript entry assets', () => {
+    const index = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+    const versions = [...index.matchAll(/\.\/(?:src\/styles\/(?:tokens|app)\.css|src\/app\.js)\?v=([A-Za-z0-9-]+)/g)]
+      .map((match) => match[1]);
+    assert.equal(versions.length, 3);
+    assert.equal(new Set(versions).size, 1);
+  });
+
   it('print intro copy does not repeat the two-sides wording', () => {
     const app = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
     assert.doesNotMatch(app, /US Letter landscape, two sides/);

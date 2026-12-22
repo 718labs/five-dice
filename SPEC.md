@@ -118,6 +118,8 @@ Live site: https://718labs.github.io/five-dice/
 - Tests use Node's built-in test runner: `npm test`.
 - GitHub Pages serves the repository root from the `main` branch. There is no
   build command or build-output directory.
+- `index.html` cache-busts local CSS and the JavaScript entry with a shared
+  `?v=YYYYMMDD-<short-sha>` query; bump it on CSS/JavaScript changes.
 - Generated PDFs are ASCII-only PDF files, so they can be deployed through
   the same text-file snapshot path as the rest of the site.
 

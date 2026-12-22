@@ -110,3 +110,7 @@ node --test
 GitHub Pages serves this repository directly from the root of the `main`
 branch. There is no build command and no separate build-output directory:
 `index.html`, `src/`, and `public/` are deployed as static files.
+
+`index.html` versions the local CSS and JavaScript entry URLs with a
+`?v=YYYYMMDD-<short-sha>` query. Bump that version whenever CSS or
+JavaScript changes so returning browsers do not keep stale assets.
