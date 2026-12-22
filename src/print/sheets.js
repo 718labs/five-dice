@@ -94,6 +94,23 @@ export function getPrintPreviewScale(containerWidth) {
   return Math.min(1, width / PRINT_PAGE_WIDTH_PX);
 }
 
+// Shared PDF/browser sheet geometry, in points. The second padding pass
+// trims the dark header, player header, footer, and page margins so each
+// category row gains real breathing room around the label/hint pair
+// instead of merely clearing the row rules.
+export const PRINT_SHEET_METRICS = Object.freeze({
+  pageMargin: 18,
+  cardBottom: 24,
+  cardInset: 14,
+  footerHeight: 14,
+  headerHeight: Object.freeze({ standard: 38, large: 40, multiplayer: 40 }),
+  headerRowHeight: Object.freeze({ standard: 17, large: 18, multiplayer: 27 }),
+  labelSize: Object.freeze({ standard: 8.8, large: 9.6, multiplayer: 9.6 }),
+  hintSize: Object.freeze({ standard: 6.1, large: 6.8, multiplayer: 6.8 }),
+  labelBaselineFromTop: Object.freeze({ standard: 9.5, large: 10.3, multiplayer: 10.1 }),
+  hintBaselineFromBottom: Object.freeze({ standard: 4.5, large: 4.8, multiplayer: 4.6 }),
+});
+
 const ROWS = [
   { type: 'section', label: 'UPPER SECTION', hint: 'Add matching dice' },
   { label: 'Ones', hint: 'Count x 1' },
@@ -355,15 +372,15 @@ function drawCard(commands, { x, y, width, height, layout, colors, playerCount =
     : layout === 'large' ? 218 : 148;
   // One shared card inset aligns the table and footer with the header
   // content, so the white space around the table reads as padding.
-  const cardInset = 14;
+  const cardInset = PRINT_SHEET_METRICS.cardInset;
   const tableX = x + cardInset;
   const tableWidth = width - cardInset * 2;
   const gameWidth = (tableWidth - labelWidth) / columns;
-  const headerHeight = layout === 'large' || isMultiplayer ? 48 : 44;
-  const footerHeight = 18;
+  const headerHeight = PRINT_SHEET_METRICS.headerHeight[layout];
+  const footerHeight = PRINT_SHEET_METRICS.footerHeight;
   const tableTop = y + height - headerHeight;
   const tableBottom = y + footerHeight;
-  const headerRowHeight = isMultiplayer ? 32 : layout === 'large' ? 21 : 19;
+  const headerRowHeight = PRINT_SHEET_METRICS.headerRowHeight[layout];
   const rowHeight = (tableTop - headerRowHeight - tableBottom) / ROWS.length;
 
   commands.push(colorCommand(colors.white), colorCommand(colors.line, true), '1 w');
@@ -372,14 +389,14 @@ function drawCard(commands, { x, y, width, height, layout, colors, playerCount =
   // Header band, clipped visually by drawing it inside the rounded card.
   commands.push(colorCommand(colors.navy));
   roundedRect(commands, x + 1, y + height - headerHeight, width - 2, headerHeight - 1, 13, true, false);
-  rect(commands, x + 1, y + height - headerHeight, width - 2, 14, true, false);
-  drawDieMark(commands, x + cardInset, y + height - headerHeight + 7, headerHeight - 14, colors);
+  rect(commands, x + 1, y + height - headerHeight, width - 2, 12, true, false);
+  drawDieMark(commands, x + cardInset, y + height - headerHeight + 6, headerHeight - 12, colors);
   commands.push(colorCommand(colors.white));
-  const brandX = x + cardInset + headerHeight - 6;
-  text(commands, 'Five Dice', brandX, y + height - (layout === 'large' || isMultiplayer ? 23 : 21), layout === 'large' || isMultiplayer ? 20 : 18, 'F2');
-  text(commands, isMultiplayer ? 'MULTIPLAYER SCORECARD' : 'SCORECARD', brandX + 1, y + height - (layout === 'large' || isMultiplayer ? 36 : 34), isMultiplayer ? 6.8 : 7.5, 'F2');
+  const brandX = x + cardInset + headerHeight - 4;
+  text(commands, 'Five Dice', brandX, y + height - (layout === 'large' || isMultiplayer ? 19 : 18), layout === 'large' || isMultiplayer ? 18 : 17, 'F2');
+  text(commands, isMultiplayer ? 'MULTIPLAYER SCORECARD' : 'SCORECARD', brandX + 1, y + height - (layout === 'large' || isMultiplayer ? 31 : 29), isMultiplayer ? 6.5 : 7, 'F2');
 
-  const fieldY = y + height - (layout === 'large' || isMultiplayer ? 27 : 25);
+  const fieldY = y + height - (layout === 'large' || isMultiplayer ? 23 : 22);
   commands.push(colorCommand(colors.white));
   if (isMultiplayer) {
     const fields = [
@@ -418,7 +435,7 @@ function drawCard(commands, { x, y, width, height, layout, colors, playerCount =
     commands,
     'Category',
     tableX + 9,
-    tableTop - (isMultiplayer ? 20 : layout === 'large' ? 14 : 13),
+    tableTop - (isMultiplayer ? 17 : layout === 'large' ? 12.5 : 12),
     layout === 'large' || isMultiplayer ? 10 : 9,
     'F2',
   );
@@ -428,14 +445,14 @@ function drawCard(commands, { x, y, width, height, layout, colors, playerCount =
     if (isMultiplayer) {
       // Small circle to mark the first player, then the name writing line.
       commands.push(colorCommand(colors.slate, true), '0.8 w');
-      circle(commands, cellX + 13, tableTop - 11.5, 4.5, false);
+      circle(commands, cellX + 13, tableTop - 9, 4.2, false);
       commands.push(colorCommand(colors.black));
-      text(commands, `Player ${column + 1}`, cx + 5, tableTop - 14.5, 9.5, 'F2', 'center');
+      text(commands, `Player ${column + 1}`, cx + 5, tableTop - 12, 9.2, 'F2', 'center');
       commands.push(colorCommand(colors.slate, true), '0.7 w');
-      line(commands, cellX + 10, tableTop - 25.5, cellX + gameWidth - 10, tableTop - 25.5);
+      line(commands, cellX + 10, tableTop - 21.5, cellX + gameWidth - 10, tableTop - 21.5);
       commands.push(colorCommand(colors.black));
     } else {
-      text(commands, `Game ${column + 1}`, cx, tableTop - (layout === 'large' ? 14 : 13), layout === 'large' ? 10 : 9, 'F2', 'center');
+      text(commands, `Game ${column + 1}`, cx, tableTop - (layout === 'large' ? 12.5 : 12), layout === 'large' ? 9.6 : 8.8, 'F2', 'center');
     }
   }
 
@@ -461,26 +478,26 @@ function drawCard(commands, { x, y, width, height, layout, colors, playerCount =
         ? colors.grandHint
         : colors.slate;
     commands.push(colorCommand(labelColor));
-    // Center the label/hint pair in the row: the label baseline sits a
-    // full cap-height-plus-padding below the top rule, and the hint
-    // baseline leaves room for descenders above the bottom rule.
-    const labelSize = layout === 'large' || isMultiplayer ? 10.2 : 9;
-    const labelY = rowY + rowHeight - (layout === 'large' || isMultiplayer ? 10.8 : 10);
-    text(commands, row.label, tableX + 9, labelY, row.type === 'grand' ? labelSize + 0.8 : labelSize, 'F2');
+    // Breathing room by construction: ~3.2pt above the label cap height,
+    // ~3.2pt below the hint descenders, and a visible gap between the
+    // label descenders and the hint cap height.
+    const labelSize = PRINT_SHEET_METRICS.labelSize[layout];
+    const labelY = rowY + rowHeight - PRINT_SHEET_METRICS.labelBaselineFromTop[layout];
+    text(commands, row.label, tableX + 9, labelY, row.type === 'grand' ? labelSize + 0.4 : labelSize, 'F2');
     commands.push(colorCommand(hintColor));
     const hintX = tableX + 9;
-    const hintSize = layout === 'large' || isMultiplayer ? 7.2 : 6.3;
+    const hintSize = PRINT_SHEET_METRICS.hintSize[layout];
     // Keep long hints inside the label column on the standard card.
     const hint = layout === 'standard' && row.hint.length > 18
       ? row.hint.replace('Ones through Sixes', 'Ones-Sixes').replace('Tally each extra: +100', 'Tally: +100 each')
       : row.hint;
-    text(commands, hint, hintX, rowY + (layout === 'large' || isMultiplayer ? 4.8 : 4.4), hintSize, 'F1');
+    text(commands, hint, hintX, rowY + PRINT_SHEET_METRICS.hintBaselineFromBottom[layout], hintSize, 'F1');
 
     if (row.type === 'tally') {
       commands.push(colorCommand(colors.slate, true), '0.65 w');
       for (let column = 0; column < columns; column += 1) {
         const cellX = tableX + labelWidth + gameWidth * column;
-        const boxSize = Math.min(isMultiplayer ? 11 : 10, rowHeight - 6);
+        const boxSize = Math.min(isMultiplayer ? 11 : 10, rowHeight - 7);
         const tallyGap = isMultiplayer
           ? Math.max(4, Math.min(18, (gameWidth - boxSize * 4) / 5))
           : 4;
@@ -512,8 +529,8 @@ function drawCard(commands, { x, y, width, height, layout, colors, playerCount =
   }
 
   commands.push(colorCommand(colors.slate));
-  text(commands, isMultiplayer ? 'Upper bonus: 35 at 63+. Extra Five Dice: +100 each. Circle the first player.' : 'Upper bonus: 35 at 63+. Extra Five Dice: +100 each.', x + cardInset, y + 7, 7.2, 'F1');
-  text(commands, '718labs.github.io/five-dice', x + width - cardInset, y + 7, 7.2, 'F2', 'right');
+  text(commands, isMultiplayer ? 'Upper bonus: 35 at 63+. Extra Five Dice: +100 each. Circle the first player.' : 'Upper bonus: 35 at 63+. Extra Five Dice: +100 each.', x + cardInset, y + 5, 7, 'F1');
+  text(commands, '718labs.github.io/five-dice', x + width - cardInset, y + 5, 7, 'F2', 'right');
 }
 
 function drawPage(variant, sideLabel) {
@@ -522,10 +539,10 @@ function drawPage(variant, sideLabel) {
   commands.push(colorCommand(colors.white));
   rect(commands, 0, 0, PAGE_WIDTH, PAGE_HEIGHT, true, false);
 
-  // 20pt (0.28in) printer-safe page margin; the instruction line sits
-  // in the 30pt strip below the card.
-  const margin = 20;
-  const cardY = 30;
+  // 18pt (0.25in) printer-safe page margin; the instruction line sits
+  // in the 24pt strip below the card.
+  const margin = PRINT_SHEET_METRICS.pageMargin;
+  const cardY = PRINT_SHEET_METRICS.cardBottom;
   const cardHeight = PAGE_HEIGHT - cardY - margin;
   if (variant.layout === 'large' || variant.layout === 'multiplayer') {
     drawCard(commands, {
@@ -552,7 +569,7 @@ function drawPage(variant, sideLabel) {
     commands.push(colorCommand(colors.slate, true), '0.8 w', '[5 5] 0 d');
     line(commands, PAGE_WIDTH / 2, cardY - 4, PAGE_WIDTH / 2, cardY + cardHeight + 4);
     commands.push('[] 0 d', colorCommand(colors.slate));
-    text(commands, 'cut', PAGE_WIDTH / 2, cardY + cardHeight + 8, 7, 'F1', 'center');
+    text(commands, 'cut', PAGE_WIDTH / 2, cardY + cardHeight + 6, 7, 'F1', 'center');
   }
 
   commands.push(colorCommand(colors.slate));
@@ -561,7 +578,7 @@ function drawPage(variant, sideLabel) {
     : variant.layout === 'multiplayer'
       ? `${sideLabel} - Print double-sided, flip on long edge. One ${variant.playerCount}-player game per side.`
       : `${sideLabel} - Print double-sided, flip on long edge. One card per side.`;
-  text(commands, instruction, PAGE_WIDTH / 2, 16, 8, 'F1', 'center');
+  text(commands, instruction, PAGE_WIDTH / 2, 10.5, 7.5, 'F1', 'center');
   return commands.join('\n');
 }
 

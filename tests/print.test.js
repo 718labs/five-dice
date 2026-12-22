@@ -8,6 +8,7 @@ import {
   MULTIPLAYER_PRINT_VARIANTS,
   PRINT_PAGE_HEIGHT_PX,
   PRINT_PAGE_WIDTH_PX,
+  PRINT_SHEET_METRICS,
   PRINT_VARIANTS,
   createScoreSheetPdf,
   getMultiplayerPrintVariant,
@@ -115,17 +116,43 @@ describe('Printable Five Dice Score Sheets', () => {
     assert.match(css, /\.sheet-table \{[^}]*flex:\s*1 1 auto/);
     assert.match(css, /@media print[\s\S]*\.print-sheet-page \{[^}]*transform:\s*none !important/);
     assert.match(css, /@page \{[^}]*size:\s*letter landscape/);
-    // Row labels/hints need real padding clear of the row rules, and the
-    // card inset aligns table/footer with the header content.
-    assert.match(css, /\.sheet-table th,\s*\.sheet-table td \{[^}]*padding:\s*3pt 7pt/);
-    assert.match(css, /\.sheet-card \{[^}]*padding:\s*0 0\.19in 0\.1in/);
-    assert.match(css, /\.sheet-row-hint \{[^}]*margin-top:\s*1pt/);
+    // Row labels/hints need comfortable breathing room, and the card
+    // inset aligns table/footer with the header content.
+    assert.match(css, /\.sheet-table th,\s*\.sheet-table td \{[^}]*padding:\s*2\.5pt 7pt/);
+    assert.match(css, /\.sheet-card \{[^}]*padding:\s*0 0\.19in 0\.06in/);
+    assert.match(css, /\.sheet-row-hint \{[^}]*margin-top:\s*2pt/);
+    assert.match(css, /\.sheet-card-header \{[^}]*min-height:\s*0\.56in/);
+    assert.match(css, /\.print-sheet-page \{[^}]*padding:\s*0\.25in 0\.25in 0\.33in/);
   });
 
   it('print intro copy does not repeat the two-sides wording', () => {
     const app = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
     assert.doesNotMatch(app, /US Letter landscape, two sides/);
+    assert.doesNotMatch(app, /Two sides/);
     assert.match(app, /US Letter landscape\. \$\{escapeHtml\(selectedDescription\)\}/);
+    assert.match(app, /Two cards per side, twelve games per sheet\./);
+    assert.match(app, /One card per side, six games per card\./);
+    assert.match(app, /second game on the back\./);
+  });
+
+  it('category rows keep at least 3pt breathing room around label and hint', () => {
+    const m = PRINT_SHEET_METRICS;
+    const cardHeight = 612 - m.cardBottom - m.pageMargin;
+    // Helvetica cap height ~0.72em, descender ~0.21em.
+    for (const layout of ['standard', 'large', 'multiplayer']) {
+      const rowHeight = (cardHeight - m.headerHeight[layout] - m.footerHeight - m.headerRowHeight[layout]) / 21;
+      const topGap = m.labelBaselineFromTop[layout] - m.labelSize[layout] * 0.72;
+      const bottomGap = m.hintBaselineFromBottom[layout] - m.hintSize[layout] * 0.21;
+      const labelHintGap = rowHeight
+        - m.labelBaselineFromTop[layout]
+        - m.hintBaselineFromBottom[layout]
+        - m.labelSize[layout] * 0.21
+        - m.hintSize[layout] * 0.72;
+      assert.ok(rowHeight >= 23.2, `${layout} row height ${rowHeight}`);
+      assert.ok(topGap >= 3, `${layout} top gap ${topGap}`);
+      assert.ok(bottomGap >= 3, `${layout} bottom gap ${bottomGap}`);
+      assert.ok(labelHintGap >= 1.4, `${layout} label/hint gap ${labelHintGap}`);
+    }
   });
 
   it('generates two-page Letter landscape PDFs for every variant', () => {

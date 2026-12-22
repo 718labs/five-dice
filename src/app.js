@@ -989,7 +989,9 @@ function renderPrintView() {
   ];
   const selectedDescription = selected.layout === 'multiplayer'
     ? `One ${selected.playerCount}-player game per side, second game on the back.`
-    : 'Twelve games per sheet.';
+    : selected.layout === 'large'
+      ? 'One card per side, six games per card.'
+      : 'Two cards per side, twelve games per sheet.';
   return `
     ${renderTopbar()}
     <main class="print-view">

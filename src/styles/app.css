@@ -1743,7 +1743,7 @@ button {
   flex: none;
   width: 11in;
   height: 8.5in;
-  padding: 0.28in 0.28in 0.42in;
+  padding: 0.25in 0.25in 0.33in;
   transform-origin: top left;
   background: #FFF;
   color: #0F172A;
@@ -1776,7 +1776,7 @@ button {
   min-height: 0;
   /* 0.19in (14pt) card inset matches the PDF: table and footer align
      with the header content inside the rounded card. */
-  padding: 0 0.19in 0.1in;
+  padding: 0 0.19in 0.06in;
   border: 1.2px solid var(--sheet-line);
   border-radius: 0.18in;
   background: #FFF;
@@ -1789,15 +1789,15 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 0.18in;
-  min-height: 0.67in;
+  min-height: 0.56in;
   margin: 0 -0.19in;
-  padding: 0.1in 0.19in;
+  padding: 0.06in 0.19in;
   background: var(--sheet-navy);
   color: #FFF;
 }
 
 .sheet-card-standard .sheet-card-header {
-  min-height: 0.61in;
+  min-height: 0.53in;
 }
 
 .sheet-brand {
@@ -1810,14 +1810,14 @@ button {
 .sheet-brand strong {
   display: block;
   font-family: var(--font-display);
-  font-size: 20pt;
+  font-size: 18pt;
   line-height: 1;
 }
 
 .sheet-brand small {
   display: block;
   margin-top: 2pt;
-  font-size: 7pt;
+  font-size: 6.8pt;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1826,8 +1826,8 @@ button {
 .sheet-dice-mark {
   position: relative;
   display: block;
-  width: 0.46in;
-  height: 0.46in;
+  width: 0.39in;
+  height: 0.39in;
   border: 1px solid var(--sheet-line);
   border-radius: 0.1in;
   background: #FFF;
@@ -1852,7 +1852,7 @@ button {
   gap: 0.16in;
   flex: 1;
   justify-content: flex-end;
-  font-size: 9pt;
+  font-size: 8.5pt;
   font-weight: 700;
 }
 
@@ -1911,15 +1911,15 @@ button {
 .sheet-table th,
 .sheet-table td {
   border: 0.65px solid var(--sheet-line);
-  /* Real top/bottom padding so labels and hints clear the row rules. */
-  padding: 3pt 7pt;
+  /* Breathing room around the label/hint pair, matching the PDF metrics. */
+  padding: 2.5pt 7pt;
   vertical-align: middle;
 }
 
 .sheet-table thead th {
-  height: 0.28in;
+  height: 0.25in;
   background: var(--sheet-emerald-light);
-  font-size: 9.5pt;
+  font-size: 9.2pt;
   text-align: center;
 }
 
@@ -1939,28 +1939,28 @@ button {
 .sheet-row-label,
 .sheet-row-hint {
   display: block;
-  line-height: 1.12;
+  line-height: 1.02;
 }
 
 .sheet-row-label {
-  font-size: 9.2pt;
+  font-size: 8.8pt;
 }
 
 .sheet-row-hint {
-  margin-top: 1pt;
+  margin-top: 2pt;
   color: var(--sheet-slate);
-  font-size: 6.5pt;
+  font-size: 6.1pt;
   font-weight: 400;
 }
 
-.sheet-card-large .sheet-row-label { font-size: 10pt; }
-.sheet-card-large .sheet-row-hint { font-size: 7pt; }
-.sheet-card-multiplayer .sheet-row-label { font-size: 10pt; }
-.sheet-card-multiplayer .sheet-row-hint { font-size: 7pt; }
+.sheet-card-large .sheet-row-label { font-size: 9.6pt; }
+.sheet-card-large .sheet-row-hint { font-size: 6.8pt; }
+.sheet-card-multiplayer .sheet-row-label { font-size: 9.6pt; }
+.sheet-card-multiplayer .sheet-row-hint { font-size: 6.8pt; }
 
 .sheet-table thead th.sheet-player-head {
-  height: 0.46in;
-  padding: 3pt 8pt 5pt;
+  height: 0.375in;
+  padding: 2pt 8pt 3pt;
   vertical-align: middle;
 }
 
@@ -1969,8 +1969,8 @@ button {
   align-items: center;
   justify-content: center;
   gap: 0.07in;
-  font-size: 9.5pt;
-  line-height: 1.1;
+  font-size: 9.2pt;
+  line-height: 1.05;
 }
 
 .sheet-player-head i {
@@ -1985,8 +1985,8 @@ button {
 
 .sheet-player-head b {
   display: block;
-  height: 0.16in;
-  margin-top: 2pt;
+  height: 0.13in;
+  margin-top: 1pt;
   border-bottom: 1px solid var(--sheet-slate);
 }
 
@@ -2034,7 +2034,7 @@ button {
 }
 
 .sheet-row-grand .sheet-row-label {
-  font-size: 10.5pt;
+  font-size: 10pt;
 }
 
 .sheet-bw .sheet-row-grand th,
@@ -2060,9 +2060,9 @@ button {
   display: flex;
   justify-content: space-between;
   gap: 0.16in;
-  padding-top: 0.07in;
+  padding-top: 0.04in;
   color: var(--sheet-slate);
-  font-size: 7.2pt;
+  font-size: 7pt;
 }
 
 .sheet-card-footer span:last-child {
@@ -2091,12 +2091,12 @@ button {
 
 .print-sheet-instruction {
   position: absolute;
-  left: 0.28in;
-  right: 0.28in;
-  bottom: 0.13in;
+  left: 0.25in;
+  right: 0.25in;
+  bottom: 0.09in;
   margin: 0;
   color: var(--sheet-slate);
-  font-size: 8pt;
+  font-size: 7.5pt;
   text-align: center;
 }
 
