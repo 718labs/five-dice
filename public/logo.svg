@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Five Dice Logo">
+  <!-- Deep Slate Canvas -->
+  <rect width="128" height="128" rx="24" fill="#0F172A"/>
+
+  <!-- Die 1 (Top Left, rotated slightly) -->
+  <g transform="translate(32 34) rotate(-12)">
+    <rect x="-17" y="-17" width="34" height="34" rx="7" fill="#F8FAFC"/>
+    <circle cx="-7" cy="-7" r="3.2" fill="#10B981"/>
+    <circle cx="7" cy="7" r="3.2" fill="#10B981"/>
+  </g>
+
+  <!-- Die 2 (Top Right, rotated slightly) -->
+  <g transform="translate(96 34) rotate(11)">
+    <rect x="-17" y="-17" width="34" height="34" rx="7" fill="#F8FAFC"/>
+    <circle cx="-7" cy="-7" r="3.2" fill="#F59E0B"/>
+    <circle cx="0" cy="0" r="3.2" fill="#F59E0B"/>
+    <circle cx="7" cy="7" r="3.2" fill="#F59E0B"/>
+  </g>
+
+  <!-- Die 3 (Bottom Left, rotated slightly) -->
+  <g transform="translate(34 94) rotate(9)">
+    <rect x="-17" y="-17" width="34" height="34" rx="7" fill="#F8FAFC"/>
+    <circle cx="-7" cy="-7" r="3.2" fill="#10B981"/>
+    <circle cx="7" cy="-7" r="3.2" fill="#10B981"/>
+    <circle cx="-7" cy="7" r="3.2" fill="#10B981"/>
+    <circle cx="7" cy="7" r="3.2" fill="#10B981"/>
+  </g>
+
+  <!-- Die 4 (Bottom Right, rotated slightly) -->
+  <g transform="translate(94 94) rotate(-10)">
+    <rect x="-17" y="-17" width="34" height="34" rx="7" fill="#F8FAFC"/>
+    <circle cx="0" cy="0" r="3.6" fill="#F59E0B"/>
+  </g>
+
+  <!-- Die 5 (Center Hero Die, elevated with crisp Deep Slate outline) -->
+  <g transform="translate(64 64)">
+    <rect x="-22" y="-22" width="44" height="44" rx="9" fill="#F8FAFC" stroke="#0F172A" stroke-width="4"/>
+    <circle cx="-10" cy="-10" r="3.6" fill="#10B981"/>
+    <circle cx="10" cy="-10" r="3.6" fill="#10B981"/>
+    <circle cx="0" cy="0" r="3.8" fill="#F59E0B"/>
+    <circle cx="-10" cy="10" r="3.6" fill="#10B981"/>
+    <circle cx="10" cy="10" r="3.6" fill="#10B981"/>
+  </g>
+</svg>
