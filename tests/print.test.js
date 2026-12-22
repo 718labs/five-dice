@@ -12,6 +12,7 @@ import {
   PRINT_VARIANTS,
   createScoreSheetPdf,
   getMultiplayerPrintVariant,
+  getPrintPreviewFrameHeight,
   getPrintPreviewScale,
   getPrintVariant,
   normalizeMultiplayerPlayerCount,
@@ -106,6 +107,15 @@ describe('Printable Five Dice Score Sheets', () => {
     assert.ok(Math.abs(getPrintPreviewScale(342) - 342 / 1056) < 1e-9);
     assert.equal(getPrintPreviewScale(0), 1);
     assert.equal(getPrintPreviewScale(Number.NaN), 1);
+    // Frame height rounds up: fractional scaled heights must not clip
+    // the footer/instruction at desktop or phone widths.
+    assert.equal(getPrintPreviewFrameHeight(1056), 816);
+    assert.equal(getPrintPreviewFrameHeight(528), 408);
+    assert.equal(getPrintPreviewFrameHeight(390), 302);
+    assert.equal(getPrintPreviewFrameHeight(342), 265);
+    for (const width of [320, 342, 390, 640, 900, 1056]) {
+      assert.ok(getPrintPreviewFrameHeight(width) >= PRINT_PAGE_HEIGHT_PX * getPrintPreviewScale(width));
+    }
   });
 
   it('preview CSS fits the container while print CSS restores exact Letter size', () => {
@@ -113,16 +123,47 @@ describe('Printable Five Dice Score Sheets', () => {
     assert.doesNotMatch(css, /min-width:\s*760px/);
     assert.match(css, /\.print-preview-scroll \{[^}]*overflow:\s*hidden/);
     assert.match(css, /\.print-sheet-preview-frame \{[^}]*aspect-ratio:\s*11 \/ 8\.5/);
-    assert.match(css, /\.sheet-table \{[^}]*flex:\s*1 1 auto/);
+    assert.match(css, /\.sheet-table \{[^}]*flex:\s*1 1 0/);
+    assert.match(css, /\.sheet-table \{[^}]*height:\s*0/);
+    assert.match(css, /\.sheet-row \{[^}]*height:\s*calc\(100% \/ 21\)/);
     assert.match(css, /@media print[\s\S]*\.print-sheet-page \{[^}]*transform:\s*none !important/);
     assert.match(css, /@page \{[^}]*size:\s*letter landscape/);
     // Row labels/hints need comfortable breathing room, and the card
     // inset aligns table/footer with the header content.
-    assert.match(css, /\.sheet-table th,\s*\.sheet-table td \{[^}]*padding:\s*2\.5pt 7pt/);
-    assert.match(css, /\.sheet-card \{[^}]*padding:\s*0 0\.19in 0\.06in/);
-    assert.match(css, /\.sheet-row-hint \{[^}]*margin-top:\s*2pt/);
-    assert.match(css, /\.sheet-card-header \{[^}]*min-height:\s*0\.56in/);
+    assert.match(css, /\.sheet-table th,\s*\.sheet-table td \{[^}]*padding:\s*1\.7pt 7pt/);
+    assert.match(css, /\.sheet-card \{[^}]*padding:\s*0 0\.19in 0\.04in/);
+    assert.match(css, /\.sheet-row-hint \{[^}]*margin-top:\s*1\.2pt/);
+    assert.match(css, /\.sheet-card-header \{[^}]*min-height:\s*0\.54in/);
     assert.match(css, /\.print-sheet-page \{[^}]*padding:\s*0\.25in 0\.25in 0\.33in/);
+  });
+
+  it('browser sheet rows fit the fixed Letter card without clipping totals', () => {
+    const css = readFileSync(new URL('../src/styles/app.css', import.meta.url), 'utf8');
+    const number = (pattern) => {
+      const match = css.match(pattern);
+      assert.ok(match, `missing CSS pattern ${pattern}`);
+      return Number(match[1]);
+    };
+    const pt = 96 / 72;
+    const cellPaddingY = number(/\.sheet-table th,\s*\.sheet-table td \{[^}]*padding:\s*([0-9.]+)pt/) * pt;
+    const hintMargin = number(/\.sheet-row-hint \{[^}]*margin-top:\s*([0-9.]+)pt/) * pt;
+    const pageContentHeight = (8.5 - 0.25 - 0.33) * 96;
+    const footerHeight = 0.025 * 96 + 7 * pt * 1.15;
+    const cardChrome = 2.4 + footerHeight + 0.04 * 96;
+    const layouts = [
+      { name: 'standard', header: 0.52 * 96, tableHead: 0.24 * 96, label: 8.8 * pt, hint: 6.1 * pt },
+      { name: 'large', header: 0.54 * 96, tableHead: 0.24 * 96, label: 9.6 * pt, hint: 6.8 * pt },
+      { name: 'multiplayer', header: 0.54 * 96, tableHead: 0.36 * 96, label: 9.6 * pt, hint: 6.8 * pt },
+    ];
+    for (const layout of layouts) {
+      const availableRow = (pageContentHeight - cardChrome - layout.header - layout.tableHead) / 21;
+      const minRow = cellPaddingY * 2 + layout.label + hintMargin + layout.hint;
+      assert.ok(
+        availableRow - minRow >= 2.5,
+        `${layout.name} preview row slack ${(availableRow - minRow).toFixed(2)}px`,
+      );
+    }
+    assert.match(css, /\.sheet-row-label,\s*\.sheet-row-hint \{[^}]*white-space:\s*nowrap/);
   });
 
   it('print intro copy does not repeat the two-sides wording', () => {

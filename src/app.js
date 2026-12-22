@@ -48,9 +48,9 @@ import {
 
 import {
   MULTIPLAYER_PLAYER_COUNTS,
-  PRINT_PAGE_HEIGHT_PX,
   PRINT_VARIANTS,
   getMultiplayerPrintVariant,
+  getPrintPreviewFrameHeight,
   getPrintPreviewScale,
   getPrintVariant,
   normalizeMultiplayerPlayerCount,
@@ -1193,7 +1193,7 @@ function fitPrintPreview() {
     if (!page) return;
     const scale = getPrintPreviewScale(frame.clientWidth);
     page.style.transform = `scale(${scale})`;
-    frame.style.height = `${PRINT_PAGE_HEIGHT_PX * scale}px`;
+    frame.style.height = `${getPrintPreviewFrameHeight(frame.clientWidth)}px`;
   });
 }
 

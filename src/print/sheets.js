@@ -94,6 +94,12 @@ export function getPrintPreviewScale(containerWidth) {
   return Math.min(1, width / PRINT_PAGE_WIDTH_PX);
 }
 
+// Round up so sub-pixel scaling can never shave the sheet footer or
+// instruction line off the bottom of the overflow-hidden preview frame.
+export function getPrintPreviewFrameHeight(containerWidth) {
+  return Math.ceil(PRINT_PAGE_HEIGHT_PX * getPrintPreviewScale(containerWidth));
+}
+
 // Shared PDF/browser sheet geometry, in points. The second padding pass
 // trims the dark header, player header, footer, and page margins so each
 // category row gains real breathing room around the label/hint pair
