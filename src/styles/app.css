@@ -1743,7 +1743,7 @@ button {
   flex: none;
   width: 11in;
   height: 8.5in;
-  padding: 0.25in 0.25in 0.42in;
+  padding: 0.28in 0.28in 0.42in;
   transform-origin: top left;
   background: #FFF;
   color: #0F172A;
@@ -1774,7 +1774,9 @@ button {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  padding: 0 0.14in 0.08in;
+  /* 0.19in (14pt) card inset matches the PDF: table and footer align
+     with the header content inside the rounded card. */
+  padding: 0 0.19in 0.1in;
   border: 1.2px solid var(--sheet-line);
   border-radius: 0.18in;
   background: #FFF;
@@ -1787,11 +1789,15 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 0.18in;
-  min-height: 0.66in;
-  margin: 0 -0.14in;
-  padding: 0.09in 0.16in;
+  min-height: 0.67in;
+  margin: 0 -0.19in;
+  padding: 0.1in 0.19in;
   background: var(--sheet-navy);
   color: #FFF;
+}
+
+.sheet-card-standard .sheet-card-header {
+  min-height: 0.61in;
 }
 
 .sheet-brand {
@@ -1905,7 +1911,8 @@ button {
 .sheet-table th,
 .sheet-table td {
   border: 0.65px solid var(--sheet-line);
-  padding: 1pt 6pt;
+  /* Real top/bottom padding so labels and hints clear the row rules. */
+  padding: 3pt 7pt;
   vertical-align: middle;
 }
 
@@ -1932,7 +1939,7 @@ button {
 .sheet-row-label,
 .sheet-row-hint {
   display: block;
-  line-height: 1.05;
+  line-height: 1.12;
 }
 
 .sheet-row-label {
@@ -1940,7 +1947,7 @@ button {
 }
 
 .sheet-row-hint {
-  margin-top: 0;
+  margin-top: 1pt;
   color: var(--sheet-slate);
   font-size: 6.5pt;
   font-weight: 400;
@@ -2053,7 +2060,7 @@ button {
   display: flex;
   justify-content: space-between;
   gap: 0.16in;
-  padding-top: 0.055in;
+  padding-top: 0.07in;
   color: var(--sheet-slate);
   font-size: 7.2pt;
 }
@@ -2084,8 +2091,8 @@ button {
 
 .print-sheet-instruction {
   position: absolute;
-  left: 0.25in;
-  right: 0.25in;
+  left: 0.28in;
+  right: 0.28in;
   bottom: 0.13in;
   margin: 0;
   color: var(--sheet-slate);

@@ -115,6 +115,17 @@ describe('Printable Five Dice Score Sheets', () => {
     assert.match(css, /\.sheet-table \{[^}]*flex:\s*1 1 auto/);
     assert.match(css, /@media print[\s\S]*\.print-sheet-page \{[^}]*transform:\s*none !important/);
     assert.match(css, /@page \{[^}]*size:\s*letter landscape/);
+    // Row labels/hints need real padding clear of the row rules, and the
+    // card inset aligns table/footer with the header content.
+    assert.match(css, /\.sheet-table th,\s*\.sheet-table td \{[^}]*padding:\s*3pt 7pt/);
+    assert.match(css, /\.sheet-card \{[^}]*padding:\s*0 0\.19in 0\.1in/);
+    assert.match(css, /\.sheet-row-hint \{[^}]*margin-top:\s*1pt/);
+  });
+
+  it('print intro copy does not repeat the two-sides wording', () => {
+    const app = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+    assert.doesNotMatch(app, /US Letter landscape, two sides/);
+    assert.match(app, /US Letter landscape\. \$\{escapeHtml\(selectedDescription\)\}/);
   });
 
   it('generates two-page Letter landscape PDFs for every variant', () => {

@@ -989,9 +989,7 @@ function renderPrintView() {
   ];
   const selectedDescription = selected.layout === 'multiplayer'
     ? `One ${selected.playerCount}-player game per side, second game on the back.`
-    : selected.layout === 'standard'
-      ? 'Two sides, twelve games per sheet.'
-      : 'Two sides, twelve games per sheet.';
+    : 'Twelve games per sheet.';
   return `
     ${renderTopbar()}
     <main class="print-view">
@@ -1000,7 +998,7 @@ function renderPrintView() {
           <div>
             <span class="badge badge-amber">Printable Score Sheets</span>
             <h1 class="h1-title">Print fresh Five Dice cards</h1>
-            <p>US Letter landscape, two sides. ${escapeHtml(selectedDescription)} Print double-sided and flip on the long edge.</p>
+            <p>US Letter landscape. ${escapeHtml(selectedDescription)} Print double-sided and flip on the long edge.</p>
           </div>
           <button type="button" class="btn btn-primary" data-action="print-selected-sheet">
             ${ICONS.printer}<span>Print ${escapeHtml(selected.shortTitle)}</span>
