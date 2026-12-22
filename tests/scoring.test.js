@@ -7,6 +7,9 @@ import {
   FIVE_DICE_POINTS,
   UPPER_BONUS_POINTS,
   UPPER_BONUS_THRESHOLD,
+  DIGITAL_LEADERBOARD_STORAGE_KEY,
+  LEADERBOARD_STORAGE_KEY,
+  REAL_LEADERBOARD_STORAGE_KEY,
   addGameResultsToLeaderboard,
   calculateCategoryScore,
   clearLeaderboard,
@@ -153,7 +156,7 @@ describe('Standings & Tie Rankings', () => {
   });
 });
 
-describe('Unified Top 10 Leaderboard & Persistence', () => {
+describe('Separate Digital and Real Top 10 Leaderboards', () => {
   it('sorts descending by score and caps at 10 entries', () => {
     const many = Array.from({ length: 14 }, (_, i) => ({
       id: `id-${i}`,
@@ -211,5 +214,53 @@ describe('Unified Top 10 Leaderboard & Persistence', () => {
     assert.equal(loadSoloName(storage), 'Taylor');
     saveSoloName('   ', storage);
     assert.equal(loadSoloName(storage), 'Player 1');
+  });
+});
+
+
+describe('Leaderboard Migration & Board Separation', () => {
+  it('migrates the legacy unified board to Digital without losing entries', () => {
+    const storage = createMemoryStorage();
+    storage.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify([
+      { id: 'legacy-1', name: 'Legacy', score: 275, mode: 'pass-play', date: 'Dec 21, 2026', timestamp: 10 },
+    ]));
+
+    const digital = loadLeaderboard('digital', storage);
+    assert.equal(digital.length, 1);
+    assert.equal(digital[0].name, 'Legacy');
+    assert.equal(digital[0].board, 'digital');
+    assert.equal(storage.getItem(LEADERBOARD_STORAGE_KEY), null);
+    assert.ok(storage.getItem(DIGITAL_LEADERBOARD_STORAGE_KEY));
+    assert.deepEqual(loadLeaderboard('real', storage), []);
+  });
+
+  it('saves and clears Digital and Real boards independently', () => {
+    const storage = createMemoryStorage();
+    addGameResultsToLeaderboard({
+      standings: [{ name: 'Digital Dana', grandTotal: 240 }],
+      mode: 'solo',
+      board: 'digital',
+      timestamp: 1000,
+      storage,
+    });
+    const real = addGameResultsToLeaderboard({
+      standings: [
+        { name: 'Real Rae', grandTotal: 260 },
+        { name: 'Real Rob', grandTotal: 210 },
+      ],
+      mode: 'pass-play',
+      board: 'real',
+      timestamp: 2000,
+      storage,
+    });
+
+    assert.equal(real.board, 'real');
+    assert.deepEqual(loadLeaderboard('digital', storage).map((entry) => entry.name), ['Digital Dana']);
+    assert.deepEqual(loadLeaderboard('real', storage).map((entry) => entry.name), ['Real Rae', 'Real Rob']);
+    assert.ok(storage.getItem(REAL_LEADERBOARD_STORAGE_KEY));
+
+    clearLeaderboard('real', storage);
+    assert.deepEqual(loadLeaderboard('real', storage), []);
+    assert.equal(loadLeaderboard('digital', storage).length, 1);
   });
 });

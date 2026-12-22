@@ -14,6 +14,7 @@ import {
   computeScorecardTotals,
   loadLeaderboard,
   loadSoloName,
+  normalizeLeaderboardBoard,
   saveSoloName,
 } from './game/scoring.js';
 
@@ -22,15 +23,34 @@ import {
   MAX_ROLLS_PER_TURN,
   MIN_PASS_PLAY_PLAYERS,
   TOTAL_TURNS,
+  backspaceRealDie,
+  beginGuidedReroll,
+  canScoreCurrentTurn,
+  clearRealEntry,
+  clearRealGame,
   createGameState,
+  enterRealDie,
+  enteredDiceComplete,
   getActivePlayer,
   getNextPlayerPreview,
   getPreviewScores,
   getStandings,
+  loadRealGame,
+  lockGuidedRoll,
   rollDice,
+  saveRealGame,
   selectCategory,
+  selectRealDieSlot,
+  setRealEntryStyle,
   toggleHoldDie,
+  undoLastScore,
 } from './game/state.js';
+
+import {
+  PRINT_VARIANTS,
+  getPrintVariant,
+  renderPrintSheetPages,
+} from './print/sheets.js';
 
 const ICONS = {
   dice: `<svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1"/><circle cx="15.5" cy="15.5" r="1"/><circle cx="12" cy="12" r="1"/></svg>`,
@@ -43,6 +63,10 @@ const ICONS = {
   arrowLeft: `<svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>`,
   refresh: `<svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>`,
   trash: `<svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`,
+  printer: `<svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>`,
+  download: `<svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>`,
+  undo: `<svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>`,
+  tableDice: `<svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="12" height="12" rx="3"/><circle cx="7" cy="9" r="1"/><circle cx="11" cy="13" r="1"/><path d="M15 3h3a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-3"/></svg>`,
   check: `<svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`,
 };
 
@@ -91,35 +115,48 @@ function escapeHtml(value) {
 }
 
 const uiState = {
-  view: 'home', // 'home' | 'game' | 'results' | 'rules' | 'style'
-  mode: 'solo', // 'solo' | 'pass-play'
+  view: 'home', // 'home' | 'game' | 'results' | 'rules' | 'style' | 'print'
+  playKind: 'digital', // 'digital' | 'real'
+  mode: 'solo', // Digital: 'solo' | 'pass-play'
   soloName: loadSoloName(),
   passPlayCount: 2,
-  // Persisted buffer of 6 name slots so changing player count preserves edits.
   passPlayNames: ['Player 1', 'Player 2', 'Player 3', 'Player 4', 'Player 5', 'Player 6'],
-  leaderboard: loadLeaderboard(),
+  realMode: 'solo',
+  realPlayerCount: 2,
+  realNames: ['Player 1', 'Player 2', 'Player 3', 'Player 4', 'Player 5', 'Player 6'],
+  realEntryStyle: 'final',
+  savedRealGame: loadRealGame(),
+  leaderboardBoard: 'digital',
+  leaderboards: {
+    digital: loadLeaderboard('digital'),
+    real: loadLeaderboard('real'),
+  },
   newLeaderboardIds: [],
-  confirmClearLeaderboard: false,
+  newLeaderboardBoard: 'digital',
+  confirmClearBoard: null,
   game: null,
   lastStandings: [],
   rollingAnimation: false,
   handoffMessage: null,
   resultsSavedForCurrentGame: false,
+  printVariantId: 'standard-color',
 };
 
 const appRoot = document.getElementById('app');
 
-function renderDieFace(value, held, index, rolling, disabled) {
-  const pips = PIP_LAYOUTS[value] || PIP_LAYOUTS[1];
+function renderPips(value) {
+  const pips = PIP_LAYOUTS[value] || [];
   const isAmberFace = value === 1 || value === 3;
-  const pipHtml = pips
+  return pips
     .map(([row, col], pipIdx) => {
       const amberCenter = value === 5 && pipIdx === 2;
       const colorClass = amberCenter || isAmberFace ? 'amber' : 'emerald';
       return `<span class="pip ${colorClass}" style="grid-row:${row};grid-column:${col};"></span>`;
     })
     .join('');
+}
 
+function renderDieFace(value, held, index, rolling, disabled) {
   return `
     <div class="die-slot">
       <button
@@ -131,9 +168,63 @@ function renderDieFace(value, held, index, rolling, disabled) {
         aria-pressed="${held ? 'true' : 'false'}"
         ${disabled ? 'disabled' : ''}
       >
-        ${pipHtml}
+        ${renderPips(value)}
       </button>
       <span class="die-hold-label ${held ? 'held' : ''}">${held ? 'Held' : disabled ? '' : 'Tap'}</span>
+    </div>
+  `;
+}
+
+function renderRealEntrySlot(game, index) {
+  const value = game.enteredDice[index];
+  const held = game.held[index];
+  const guidedLocked = game.entryStyle === 'guided' && game.guidedRollLocked && !game.awaitingEntry;
+  const selected = game.awaitingEntry && game.selectedEntryIndex === index;
+  const action = guidedLocked ? 'toggle-hold' : 'select-real-slot';
+  const label = value === null
+    ? `Die slot ${index + 1}, empty${selected ? ', selected' : ''}`
+    : `Die ${index + 1}, showing ${value}${held ? ', held' : ''}${selected ? ', selected' : ''}`;
+  const slotLabel = held ? 'Held' : selected ? 'Enter' : guidedLocked ? 'Tap' : value === null ? 'Empty' : 'Set';
+  return `
+    <div class="die-slot">
+      <button
+        type="button"
+        class="die-btn entry-die ${value === null ? 'empty' : ''} ${held ? 'held' : ''} ${selected ? 'selected' : ''}"
+        data-action="${action}"
+        data-index="${index}"
+        aria-label="${label}"
+        aria-pressed="${held || selected ? 'true' : 'false'}"
+      >
+        ${value === null ? '<span class="entry-die-question" aria-hidden="true">?</span>' : renderPips(value)}
+      </button>
+      <span class="die-hold-label ${held || selected ? 'held' : ''}">${slotLabel}</span>
+    </div>
+  `;
+}
+
+function renderFaceKeypad(game) {
+  const disabled = !game.awaitingEntry;
+  return `
+    <div class="face-keypad" role="group" aria-label="Enter a die face">
+      ${[1, 2, 3, 4, 5, 6].map((value) => `
+        <button
+          type="button"
+          class="face-key"
+          data-action="enter-real-die"
+          data-value="${value}"
+          aria-label="Enter ${value}"
+          ${disabled ? 'disabled' : ''}
+        >
+          <span class="face-key-die" aria-hidden="true">${renderPips(value)}</span>
+          <span>${value}</span>
+        </button>
+      `).join('')}
+      <button type="button" class="face-key face-key-action" data-action="backspace-real-die" ${disabled ? 'disabled' : ''}>
+        <span aria-hidden="true">⌫</span><span>Back</span>
+      </button>
+      <button type="button" class="face-key face-key-action" data-action="clear-real-entry" ${disabled ? 'disabled' : ''}>
+        <span aria-hidden="true">×</span><span>Clear</span>
+      </button>
     </div>
   `;
 }
@@ -147,6 +238,9 @@ function renderTopbar() {
         <span class="brand-wordmark">Five Dice</span>
       </button>
       <nav class="topbar-actions" aria-label="Primary navigation">
+        <button type="button" class="btn btn-ghost btn-sm" data-action="go-print">
+          ${ICONS.printer}<span>Print Sheets</span>
+        </button>
         <button type="button" class="btn btn-ghost btn-sm" data-action="go-rules">
           ${ICONS.book}<span>Rules</span>
         </button>
@@ -163,19 +257,23 @@ function renderTopbar() {
   `;
 }
 
-function renderLeaderboardCard(highlightIds = []) {
-  const highlightSet = new Set(highlightIds);
-  const entries = uiState.leaderboard;
+function renderLeaderboardCard(board = uiState.leaderboardBoard, highlightIds = []) {
+  const normalizedBoard = normalizeLeaderboardBoard(board);
+  const highlightSet = new Set(
+    uiState.newLeaderboardBoard === normalizedBoard ? highlightIds : [],
+  );
+  const entries = uiState.leaderboards[normalizedBoard] || [];
+  const boardLabel = normalizedBoard === 'real' ? 'Real Dice' : 'Digital Dice';
 
   const clearControl = entries.length
-    ? uiState.confirmClearLeaderboard
+    ? uiState.confirmClearBoard === normalizedBoard
       ? `
-        <div style="display:flex;gap:8px;align-items:center;">
+        <div class="leaderboard-clear-actions">
           <button type="button" class="btn btn-ghost btn-sm" data-action="cancel-clear-lb">Cancel</button>
-          <button type="button" class="btn btn-danger-outline btn-sm" data-action="confirm-clear-lb">Confirm Clear</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-action="confirm-clear-lb" data-board="${normalizedBoard}">Clear ${boardLabel}</button>
         </div>
       `
-      : `<button type="button" class="btn btn-ghost btn-sm" data-action="request-clear-lb">${ICONS.trash}<span>Clear</span></button>`
+      : `<button type="button" class="btn btn-ghost btn-sm" data-action="request-clear-lb" data-board="${normalizedBoard}">${ICONS.trash}<span>Clear</span></button>`
     : '';
 
   const listHtml = entries.length
@@ -185,7 +283,9 @@ function renderLeaderboardCard(highlightIds = []) {
             const rank = idx + 1;
             const isTop = rank === 1;
             const isNew = highlightSet.has(entry.id);
-            const modeLabel = entry.mode === 'pass-play' ? 'Pass & Play' : 'Solo Run';
+            const modeLabel = entry.mode === 'pass-play'
+              ? (normalizedBoard === 'real' ? 'Real Multiplayer' : 'Pass & Play')
+              : (normalizedBoard === 'real' ? 'Real Solo' : 'Solo Run');
             const modeBadgeClass = entry.mode === 'pass-play' ? 'badge-slate' : 'badge-emerald-soft';
             return `
               <div class="leaderboard-item ${isTop ? 'top-rank' : ''} ${isNew ? 'is-new' : ''}">
@@ -210,7 +310,7 @@ function renderLeaderboardCard(highlightIds = []) {
       </div>`
     : `<div class="empty-state">
         ${ICONS.trophy}
-        <p>No high scores yet. Finish a Solo Run or Pass &amp; Play match to claim #1.</p>
+        <p>No ${boardLabel} high scores yet. Finish a game to claim #1.</p>
       </div>`;
 
   return `
@@ -222,75 +322,200 @@ function renderLeaderboardCard(highlightIds = []) {
         </div>
         ${clearControl}
       </div>
+      <div class="leaderboard-tabs" role="tablist" aria-label="Leaderboard board">
+        ${['digital', 'real'].map((tabBoard) => `
+          <button
+            type="button"
+            role="tab"
+            class="leaderboard-tab ${normalizedBoard === tabBoard ? 'active' : ''}"
+            aria-selected="${normalizedBoard === tabBoard ? 'true' : 'false'}"
+            data-action="set-leaderboard-board"
+            data-board="${tabBoard}"
+          >${tabBoard === 'real' ? 'Real Dice' : 'Digital Dice'}</button>
+        `).join('')}
+      </div>
       ${listHtml}
     </section>
   `;
 }
 
-function renderHomeView() {
-  const isSolo = uiState.mode === 'solo';
-  const countPills = [];
-  for (let c = MIN_PASS_PLAY_PLAYERS; c <= MAX_PASS_PLAY_PLAYERS; c += 1) {
-    countPills.push(`
+function renderPlayerCountPills({ count, action, min = MIN_PASS_PLAY_PLAYERS }) {
+  const pills = [];
+  for (let c = min; c <= MAX_PASS_PLAY_PLAYERS; c += 1) {
+    pills.push(`
       <button
         type="button"
-        class="count-pill ${uiState.passPlayCount === c ? 'active' : ''}"
-        data-action="set-player-count"
+        class="count-pill ${count === c ? 'active' : ''}"
+        data-action="${action}"
         data-count="${c}"
-        aria-pressed="${uiState.passPlayCount === c ? 'true' : 'false'}"
+        aria-pressed="${count === c ? 'true' : 'false'}"
       >${c}</button>
     `);
   }
+  return `<div class="player-count-pills" role="group" aria-label="Select number of players">${pills.join('')}</div>`;
+}
 
-  const nameInputsHtml = isSolo
-    ? `
-      <div class="field-group">
-        <label class="field-label" for="solo-name-input">
-          <span>Your Name</span>
-          <span class="caption">Saved automatically</span>
-        </label>
-        <input
-          id="solo-name-input"
-          class="text-input"
-          type="text"
-          maxlength="24"
-          placeholder="Player 1"
-          value="${escapeHtml(uiState.soloName)}"
-          data-input="solo-name"
-        />
+function renderNameInputs({ names, count, inputName }) {
+  return `
+    <div class="player-names-grid">
+      ${Array.from({ length: count }, (_, idx) => `
+        <div class="player-name-row">
+          <span class="player-index-dot">${idx + 1}</span>
+          <input
+            class="text-input"
+            type="text"
+            maxlength="24"
+            placeholder="Player ${idx + 1}"
+            value="${escapeHtml(names[idx] ?? `Player ${idx + 1}`)}"
+            data-input="${inputName}"
+            data-index="${idx}"
+            aria-label="Player ${idx + 1} name"
+          />
+        </div>
+      `).join('')}
+    </div>`;
+}
+
+function renderSoloNameField(inputName = 'solo-name') {
+  return `
+    <div class="field-group">
+      <label class="field-label" for="${inputName}-input">
+        <span>Your Name</span>
+        <span class="caption">Saved automatically</span>
+      </label>
+      <input
+        id="${inputName}-input"
+        class="text-input"
+        type="text"
+        maxlength="24"
+        placeholder="Player 1"
+        value="${escapeHtml(uiState.soloName)}"
+        data-input="${inputName}"
+      />
+    </div>`;
+}
+
+function renderDigitalSetup() {
+  const isSolo = uiState.mode === 'solo';
+  return `
+    <div class="setup-panel" aria-label="Digital Dice setup">
+      <div class="setup-heading">
+        <span class="badge badge-emerald">Digital Dice</span>
+        <p>Roll in the app, tap dice to hold them, and chase the upper bonus.</p>
       </div>
-    `
-    : `
+      <div class="mode-tabs" role="tablist" aria-label="Digital game mode">
+        <button type="button" role="tab" class="mode-tab ${isSolo ? 'active' : ''}" aria-selected="${isSolo}" data-action="set-mode" data-mode="solo">
+          ${ICONS.user}<span>Solo Run</span>
+        </button>
+        <button type="button" role="tab" class="mode-tab ${!isSolo ? 'active' : ''}" aria-selected="${!isSolo}" data-action="set-mode" data-mode="pass-play">
+          ${ICONS.users}<span>Local Pass &amp; Play</span>
+        </button>
+      </div>
+      ${isSolo ? renderSoloNameField() : `
+        <div class="field-group">
+          <span class="field-label"><span>Number of Players</span><span class="caption">2 to 6 players</span></span>
+          ${renderPlayerCountPills({ count: uiState.passPlayCount, action: 'set-player-count' })}
+        </div>
+        <div class="field-group">
+          <span class="field-label">Player Names</span>
+          ${renderNameInputs({ names: uiState.passPlayNames, count: uiState.passPlayCount, inputName: 'pass-play-name' })}
+        </div>`}
+      <button type="button" class="btn btn-primary btn-full" data-action="start-game">
+        ${ICONS.dice}<span>Start ${isSolo ? 'Solo Run' : `${uiState.passPlayCount}-Player Game`}</span>
+      </button>
+    </div>`;
+}
+
+function renderRealSetup() {
+  const isSolo = uiState.realMode === 'solo';
+  const saved = uiState.savedRealGame;
+  const savedSummary = saved
+    ? `${saved.players.map((player) => player.name).join(', ')} · Turn ${saved.turnNumber} of ${TOTAL_TURNS} · ${saved.entryStyle === 'guided' ? 'Guided Rolls' : 'Final Roll'}`
+    : '';
+  return `
+    <div class="setup-panel" aria-label="Real Dice Scorekeeper setup">
+      <div class="setup-heading">
+        <span class="badge badge-amber">Real Dice Scorekeeper</span>
+        <p>Roll real dice at the table. Five Dice keeps every scorecard, bonus, and total.</p>
+      </div>
+
+      ${saved ? `
+        <div class="resume-card" role="status">
+          <div>
+            <strong>Saved game ready</strong>
+            <span>${escapeHtml(savedSummary)}</span>
+          </div>
+          <div class="resume-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-action="resume-real-game">Resume</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="discard-real-game">Discard</button>
+          </div>
+        </div>` : ''}
+
+      <div class="mode-tabs" role="tablist" aria-label="Real Dice player mode">
+        <button type="button" role="tab" class="mode-tab ${isSolo ? 'active' : ''}" aria-selected="${isSolo}" data-action="set-real-mode" data-mode="solo">
+          ${ICONS.user}<span>Solo</span>
+        </button>
+        <button type="button" role="tab" class="mode-tab ${!isSolo ? 'active' : ''}" aria-selected="${!isSolo}" data-action="set-real-mode" data-mode="pass-play">
+          ${ICONS.users}<span>Multiplayer</span>
+        </button>
+      </div>
+
+      ${isSolo ? renderSoloNameField('real-solo-name') : `
+        <div class="field-group">
+          <span class="field-label"><span>Number of Players</span><span class="caption">2 to 6 players</span></span>
+          ${renderPlayerCountPills({ count: uiState.realPlayerCount, action: 'set-real-player-count' })}
+        </div>
+        <div class="field-group">
+          <span class="field-label">Player Names</span>
+          ${renderNameInputs({ names: uiState.realNames, count: uiState.realPlayerCount, inputName: 'real-player-name' })}
+        </div>`}
+
       <div class="field-group">
-        <span class="field-label">
-          <span>Number of Players</span>
-          <span class="caption">2 to 6 players</span>
-        </span>
-        <div class="player-count-pills" role="group" aria-label="Select number of players">
-          ${countPills.join('')}
+        <span class="field-label"><span>How will you enter rolls?</span><span class="caption">Changeable between turns</span></span>
+        <div class="entry-style-grid" role="radiogroup" aria-label="Real Dice entry style">
+          <button type="button" role="radio" aria-checked="${uiState.realEntryStyle === 'final'}" class="entry-style-card ${uiState.realEntryStyle === 'final' ? 'active' : ''}" data-action="set-real-entry-style" data-style="final">
+            <strong>Final Roll</strong>
+            <span>Fastest. Roll up to three times, then enter the final five dice.</span>
+            <em>Recommended</em>
+          </button>
+          <button type="button" role="radio" aria-checked="${uiState.realEntryStyle === 'guided'}" class="entry-style-card ${uiState.realEntryStyle === 'guided' ? 'active' : ''}" data-action="set-real-entry-style" data-style="guided">
+            <strong>Guided Rolls</strong>
+            <span>Enter each roll, tap held dice, and let the app count rolls left.</span>
+            <em>Best for learning</em>
+          </button>
         </div>
       </div>
-      <div class="field-group">
-        <span class="field-label">Player Names</span>
-        <div class="player-names-grid">
-          ${Array.from({ length: uiState.passPlayCount }, (_, idx) => `
-            <div class="player-name-row">
-              <span class="player-index-dot">${idx + 1}</span>
-              <input
-                class="text-input"
-                type="text"
-                maxlength="24"
-                placeholder="Player ${idx + 1}"
-                value="${escapeHtml(uiState.passPlayNames[idx] ?? `Player ${idx + 1}`)}"
-                data-input="pass-play-name"
-                data-index="${idx}"
-                aria-label="Player ${idx + 1} name"
-              />
-            </div>
-          `).join('')}
-        </div>
-      </div>
-    `;
+
+      <button type="button" class="btn btn-primary btn-full" data-action="start-real-game">
+        ${ICONS.tableDice}<span>Start Real Dice ${isSolo ? 'Solo Game' : `${uiState.realPlayerCount}-Player Game`}</span>
+      </button>
+    </div>`;
+}
+
+function renderHomeView() {
+  const choices = [
+    {
+      id: 'digital',
+      icon: ICONS.dice,
+      title: 'Digital Dice',
+      text: 'Solo Run or pass-and-play with animated dice in the app.',
+      action: 'choose-play-kind',
+    },
+    {
+      id: 'real',
+      icon: ICONS.tableDice,
+      title: 'Real Dice Scorekeeper',
+      text: 'Use your own dice. The app handles scoring for 1–6 players.',
+      action: 'choose-play-kind',
+    },
+    {
+      id: 'print',
+      icon: ICONS.printer,
+      title: 'Printable Score Sheets',
+      text: 'Standard and large-print sheets, color or black-and-white.',
+      action: 'go-print',
+    },
+  ];
 
   return `
     ${renderTopbar()}
@@ -300,52 +525,44 @@ function renderHomeView() {
           <img src="./public/logo.svg" alt="Five Dice Logo" class="brand-logo-lg" width="64" height="64" />
           <div>
             <h1 class="display-title">Five Dice</h1>
-            <p class="hero-subtitle">Roll, hold, and chase the Upper bonus across 13 sharp turns.</p>
+            <p class="hero-subtitle">Play on screen, score real dice at the table, or print fresh score sheets.</p>
           </div>
         </div>
 
-        <div class="mode-tabs" role="tablist" aria-label="Game mode">
-          <button
-            type="button"
-            role="tab"
-            class="mode-tab ${isSolo ? 'active' : ''}"
-            aria-selected="${isSolo ? 'true' : 'false'}"
-            data-action="set-mode"
-            data-mode="solo"
-          >
-            ${ICONS.user}<span>Solo Run</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            class="mode-tab ${!isSolo ? 'active' : ''}"
-            aria-selected="${!isSolo ? 'true' : 'false'}"
-            data-action="set-mode"
-            data-mode="pass-play"
-          >
-            ${ICONS.users}<span>Local Pass &amp; Play</span>
-          </button>
+        <div class="home-choice-grid" aria-label="Choose how to play">
+          ${choices.map((choice) => `
+            <button
+              type="button"
+              class="home-choice ${uiState.playKind === choice.id ? 'active' : ''}"
+              data-action="${choice.action}"
+              data-kind="${choice.id}"
+              aria-pressed="${uiState.playKind === choice.id ? 'true' : 'false'}"
+            >
+              <span class="home-choice-icon">${choice.icon}</span>
+              <strong>${choice.title}</strong>
+              <span>${choice.text}</span>
+            </button>
+          `).join('')}
         </div>
 
-        ${nameInputsHtml}
-
-        <button type="button" class="btn btn-primary btn-full" data-action="start-game">
-          ${ICONS.dice}<span>Start ${isSolo ? 'Solo Run' : `${uiState.passPlayCount}-Player Game`}</span>
-        </button>
+        ${uiState.playKind === 'real' ? renderRealSetup() : renderDigitalSetup()}
 
         <div class="quick-links-row">
           <button type="button" class="btn btn-secondary btn-sm" data-action="go-rules">
             ${ICONS.book}<span>How to Play</span>
           </button>
+          <button type="button" class="btn btn-secondary btn-sm" data-action="go-print">
+            ${ICONS.printer}<span>Printable Score Sheets</span>
+          </button>
           <button type="button" class="btn btn-secondary btn-sm" data-action="go-style">
-            ${ICONS.palette}<span>Design Tokens &amp; Style Guide</span>
+            ${ICONS.palette}<span>Style Guide</span>
           </button>
         </div>
       </section>
 
-      ${renderLeaderboardCard(uiState.newLeaderboardIds)}
+      ${renderLeaderboardCard(uiState.leaderboardBoard, uiState.newLeaderboardIds)}
     </main>
-    <footer class="footer-note">Five Dice · Pure ES Modules · Local High Scores persisted on this device</footer>
+    <footer class="footer-note">Five Dice · Digital and Real Dice scores stay on this device</footer>
   `;
 }
 
@@ -382,6 +599,82 @@ function renderScoreRow(catId, value, preview) {
       <span class="score-row-value ${valueClass}">${displayText}</span>
     </button>
   `;
+}
+
+
+function isFreshRealTurnUi(game) {
+  return game.gameKind === 'real'
+    && !game.isGameOver
+    && game.enteredDice.every((value) => value === null)
+    && !game.guidedRollLocked
+    && game.rollsLeft === MAX_ROLLS_PER_TURN
+    && !game.hasRolledThisTurn;
+}
+
+function renderRealDicePanel(game, activePlayer, nextPlayer) {
+  const complete = enteredDiceComplete(game);
+  const canScore = canScoreCurrentTurn(game);
+  const guided = game.entryStyle === 'guided';
+  const rollDotsHtml = Array.from({ length: MAX_ROLLS_PER_TURN }, (_, idx) => {
+    const remaining = idx < game.rollsLeft;
+    return `<span class="roll-dot ${remaining ? 'remaining' : ''}" aria-hidden="true"></span>`;
+  }).join('');
+
+  let status = '';
+  let primaryAction = '';
+  if (!guided) {
+    status = complete
+      ? 'Final roll entered. Pick an open category to score it.'
+      : `Roll your real dice up to three times, then tap the faces you finished with. ${game.enteredDice.filter((value) => value !== null).length} of 5 entered.`;
+  } else if (game.awaitingEntry) {
+    const rollNumber = MAX_ROLLS_PER_TURN - game.rollsLeft + 1;
+    status = complete
+      ? `Roll ${rollNumber} entered. Lock it in, then hold dice or score.`
+      : `Roll ${rollNumber} of 3: throw the unheld real dice and tap what you rolled.`;
+    primaryAction = `
+      <button type="button" class="btn btn-primary btn-full" data-action="lock-guided-roll" ${complete ? '' : 'disabled'}>
+        ${ICONS.check}<span>Lock In Roll ${rollNumber}</span>
+      </button>`;
+  } else if (game.rollsLeft > 0) {
+    status = canScore
+      ? `${game.rollsLeft} ${game.rollsLeft === 1 ? 'roll' : 'rolls'} left. Tap dice to hold them, reroll the rest, or score now.`
+      : 'Enter the reroll to continue.';
+    primaryAction = `
+      <button type="button" class="btn btn-primary btn-full" data-action="begin-guided-reroll" ${game.held.every(Boolean) ? 'disabled' : ''}>
+        ${ICONS.dice}<span>Enter Reroll (${game.rollsLeft} left)</span>
+      </button>`;
+  } else {
+    status = 'Third roll locked. Choose an open category to score.';
+  }
+
+  return `
+    <section class="card card-compact dice-panel real-dice-panel" aria-label="Real Dice entry">
+      <div class="dice-tray-header">
+        <span class="caption" style="font-size:13px;">
+          ${guided ? `Rolls left: <strong style="color:var(--color-ivory);">${game.rollsLeft}</strong>` : '<strong style="color:var(--color-ivory);">Final Roll entry</strong>'}
+        </span>
+        ${guided ? `<div class="rolls-dots" aria-label="${game.rollsLeft} of ${MAX_ROLLS_PER_TURN} rolls remaining">${rollDotsHtml}</div>` : '<span class="badge badge-amber">Real Dice</span>'}
+      </div>
+
+      <div class="dice-row" role="group" aria-label="Entered real dice">
+        ${game.enteredDice.map((_, idx) => renderRealEntrySlot(game, idx)).join('')}
+      </div>
+
+      ${renderFaceKeypad(game)}
+      ${primaryAction}
+
+      <p class="caption real-entry-status" role="status">${status}</p>
+
+      <div class="real-panel-actions">
+        <button type="button" class="btn btn-secondary btn-sm" data-action="undo-last-score" ${game.scoreHistory?.length ? '' : 'disabled'}>
+          ${ICONS.undo}<span>Undo Last Score</span>
+        </button>
+        <span class="caption">Saved on this device</span>
+      </div>
+
+      ${nextPlayer ? `<div class="up-next-cue">Up next: <strong>${escapeHtml(nextPlayer.name)}</strong></div>` : ''}
+      <span class="sr-only">${escapeHtml(activePlayer.name)} is entering real dice.</span>
+    </section>`;
 }
 
 function renderGameView() {
@@ -444,7 +737,12 @@ function renderGameView() {
         <div class="turn-status">
           <span class="badge badge-emerald">${escapeHtml(activePlayer.name)}</span>
           <span class="h2-title">Turn ${game.turnNumber} of ${TOTAL_TURNS}</span>
-          <span class="badge badge-slate">${game.mode === 'pass-play' ? 'Pass & Play' : 'Solo Run'}</span>
+          <span class="badge badge-slate">${game.gameKind === 'real' ? 'Real Dice' : 'Digital Dice'} · ${game.mode === 'pass-play' ? (game.gameKind === 'real' ? 'Multiplayer' : 'Pass & Play') : 'Solo'}</span>
+          ${game.gameKind === 'real' ? `
+            <span class="entry-style-toggle" role="group" aria-label="Entry style for this turn">
+              <button type="button" class="${game.entryStyle === 'final' ? 'active' : ''}" data-action="set-current-entry-style" data-style="final" ${isFreshRealTurnUi(game) ? '' : 'disabled'}>Final Roll</button>
+              <button type="button" class="${game.entryStyle === 'guided' ? 'active' : ''}" data-action="set-current-entry-style" data-style="guided" ${isFreshRealTurnUi(game) ? '' : 'disabled'}>Guided Rolls</button>
+            </span>` : ''}
         </div>
         <button type="button" class="btn btn-secondary btn-sm" data-action="restart-game">
           ${ICONS.refresh}<span>New Game</span>
@@ -456,6 +754,7 @@ function renderGameView() {
       ${handoffHtml}
 
       <div class="game-layout">
+        ${game.gameKind === 'real' ? renderRealDicePanel(game, activePlayer, nextPlayer) : `
         <section class="card card-compact dice-panel" aria-label="Dice Tray">
           <div class="dice-tray-header">
             <span class="caption" style="font-size:13px;">Rolls left: <strong style="color:var(--color-ivory);">${game.rollsLeft}</strong></span>
@@ -497,7 +796,7 @@ function renderGameView() {
               : ''
           }
         </section>
-
+        `}
         <section class="scorecard-grid" aria-label="Scorecard for ${escapeHtml(activePlayer.name)}">
           <div class="score-section">
             <div class="score-section-header">
@@ -575,7 +874,7 @@ function renderResultsView() {
         <span class="badge badge-amber" style="margin-bottom:8px;">${isTie ? 'Shared Victory' : 'Final Standings'}</span>
         <h1 class="display-title">${escapeHtml(headline)}</h1>
         <div class="results-winner-score">${topScore} pts</div>
-        <p class="caption" style="font-size:14px;">All player scores have been recorded to the unified Top 10 leaderboard.</p>
+        <p class="caption" style="font-size:14px;">All player scores have been recorded to the ${uiState.game?.gameKind === 'real' ? 'Real Dice' : 'Digital Dice'} Top 10 leaderboard.</p>
       </section>
 
       <section class="card standings-table-wrap">
@@ -621,7 +920,7 @@ function renderResultsView() {
         </button>
       </div>
 
-      ${renderLeaderboardCard(uiState.newLeaderboardIds)}
+      ${renderLeaderboardCard(uiState.game?.gameKind === 'real' ? 'real' : 'digital', uiState.newLeaderboardIds)}
     </main>
   `;
 }
@@ -633,7 +932,7 @@ function renderRulesView() {
       <section class="card">
         <h1 class="h1-title">How to Play Five Dice</h1>
         <p style="color:var(--color-muted);margin:var(--space-sm) 0 0;">
-          Each player gets <strong>13 turns</strong> to fill every category on their scorecard. On a turn, roll five dice up to <strong>3 times</strong>. Tap dice to hold them between rolls, then select one open category to lock in your score.
+          Each player gets <strong>13 turns</strong> to fill every category on their scorecard. On a turn, roll five dice up to <strong>3 times</strong>. Hold dice between rolls, then select one open category to lock in your score. Play with digital dice, enter real dice in the Scorekeeper, or print paper score sheets.
         </p>
       </section>
 
@@ -666,8 +965,74 @@ function renderRulesView() {
       <section class="card">
         <h2 class="h2-title" style="margin-bottom:var(--space-sm);">Modes &amp; Leaderboard</h2>
         <p style="color:var(--color-muted);margin:0;">
-          Play a <strong>Solo Run</strong> to beat your personal best, or <strong>Local Pass &amp; Play</strong> with 2–6 players taking turns on one device. Every finished game saves all players' scores to the unified <strong>Top 10 High Scores</strong> board with mode badges and dates.
+          <strong>Digital Dice</strong> offers Solo Run and Local Pass &amp; Play. <strong>Real Dice Scorekeeper</strong> supports solo or 2–6 players with Final Roll entry or Guided Rolls tracking. Finished games save to separate <strong>Digital Dice</strong> and <strong>Real Dice</strong> Top 10 boards. Real games save on this device so you can resume after a reload, and the last scored turn can be undone.
         </p>
+      </section>
+    </main>
+  `;
+}
+
+
+function renderPrintView() {
+  const selected = getPrintVariant(uiState.printVariantId);
+  return `
+    ${renderTopbar()}
+    <main class="print-view">
+      <section class="card print-controls">
+        <div class="print-heading">
+          <div>
+            <span class="badge badge-amber">Printable Score Sheets</span>
+            <h1 class="h1-title">Print fresh Five Dice cards</h1>
+            <p>US Letter landscape, two sides, twelve games per sheet. Print double-sided and flip on the long edge.</p>
+          </div>
+          <button type="button" class="btn btn-primary" data-action="print-selected-sheet">
+            ${ICONS.printer}<span>Print ${escapeHtml(selected.shortTitle)}</span>
+          </button>
+        </div>
+
+        <div class="print-variant-grid" role="radiogroup" aria-label="Score sheet variant">
+          ${PRINT_VARIANTS.map((variant) => `
+            <article class="print-variant-card ${variant.id === selected.id ? 'active' : ''}">
+              <button
+                type="button"
+                role="radio"
+                aria-checked="${variant.id === selected.id}"
+                class="print-variant-select"
+                data-action="set-print-variant"
+                data-variant="${variant.id}"
+              >
+                <span class="print-variant-preview ${variant.layout} ${variant.color ? 'color' : 'bw'}" aria-hidden="true">
+                  ${variant.layout === 'standard' ? '<i></i><i></i>' : '<i></i>'}
+                </span>
+                <strong>${escapeHtml(variant.title)}</strong>
+                <span>${escapeHtml(variant.description)}</span>
+              </button>
+              <a class="btn btn-secondary btn-sm" href="./public/print/${variant.filename}" download>
+                ${ICONS.download}<span>Download PDF</span>
+              </a>
+            </article>
+          `).join('')}
+        </div>
+
+        <div class="print-instructions">
+          <strong>Printing tips</strong>
+          <span>Choose US Letter, landscape, double-sided, flip on long edge, and 100% scale. Standard sheets cut into four cards; large-print sheets stay whole.</span>
+        </div>
+      </section>
+
+      <section class="card print-preview-card" aria-label="Selected score sheet preview">
+        <div class="print-preview-header">
+          <div>
+            <h2 class="h2-title">${escapeHtml(selected.title)} preview</h2>
+            <p class="caption">Both sides are shown. The print button sends only these two pages to your printer.</p>
+          </div>
+          <a class="btn btn-secondary btn-sm" href="./public/print/${selected.filename}" download>
+            ${ICONS.download}<span>PDF</span>
+          </a>
+        </div>
+        <div class="print-preview-scroll">
+          ${renderPrintSheetPages(selected.id)}
+        </div>
       </section>
     </main>
   `;
@@ -765,6 +1130,9 @@ function render() {
     case 'rules':
       html = renderRulesView();
       break;
+    case 'print':
+      html = renderPrintView();
+      break;
     case 'style':
       html = renderStyleGuideView();
       break;
@@ -776,30 +1144,100 @@ function render() {
   appRoot.innerHTML = html;
 }
 
-function startNewGame() {
-  if (uiState.mode === 'solo') {
-    const saved = saveSoloName(uiState.soloName);
-    uiState.soloName = saved;
-    uiState.game = createGameState({
-      mode: 'solo',
-      playerNames: [saved],
-    });
-  } else {
-    uiState.game = createGameState({
-      mode: 'pass-play',
-      playerCount: uiState.passPlayCount,
-      playerNames: uiState.passPlayNames.slice(0, uiState.passPlayCount),
-    });
-  }
+function beginGame(game) {
+  uiState.game = game;
+  uiState.playKind = game.gameKind;
+  uiState.leaderboardBoard = game.gameKind;
   uiState.newLeaderboardIds = [];
   uiState.resultsSavedForCurrentGame = false;
   uiState.handoffMessage = null;
   uiState.view = 'game';
+  if (game.gameKind === 'real') {
+    saveRealGame(game);
+    uiState.savedRealGame = loadRealGame();
+  }
+  render();
+}
+
+function startNewGame() {
+  uiState.playKind = 'digital';
+  if (uiState.mode === 'solo') {
+    const saved = saveSoloName(uiState.soloName);
+    uiState.soloName = saved;
+    beginGame(createGameState({
+      mode: 'solo',
+      gameKind: 'digital',
+      playerNames: [saved],
+    }));
+  } else {
+    beginGame(createGameState({
+      mode: 'pass-play',
+      gameKind: 'digital',
+      playerCount: uiState.passPlayCount,
+      playerNames: uiState.passPlayNames.slice(0, uiState.passPlayCount),
+    }));
+  }
+}
+
+function startRealGame() {
+  uiState.playKind = 'real';
+  if (uiState.realMode === 'solo') {
+    const saved = saveSoloName(uiState.soloName);
+    uiState.soloName = saved;
+    beginGame(createGameState({
+      mode: 'solo',
+      gameKind: 'real',
+      entryStyle: uiState.realEntryStyle,
+      playerNames: [saved],
+    }));
+  } else {
+    beginGame(createGameState({
+      mode: 'pass-play',
+      gameKind: 'real',
+      entryStyle: uiState.realEntryStyle,
+      playerCount: uiState.realPlayerCount,
+      playerNames: uiState.realNames.slice(0, uiState.realPlayerCount),
+    }));
+  }
+}
+
+function restartCurrentGame() {
+  const game = uiState.game;
+  if (!game) {
+    if (uiState.playKind === 'real') startRealGame();
+    else startNewGame();
+    return;
+  }
+  beginGame(createGameState({
+    mode: game.mode,
+    gameKind: game.gameKind,
+    entryStyle: game.entryStyle,
+    playerCount: game.players.length,
+    playerNames: game.players.map((player) => player.name),
+  }));
+}
+
+function syncRealGameSave() {
+  if (uiState.game?.gameKind !== 'real') return;
+  if (uiState.game.isGameOver) {
+    clearRealGame();
+    uiState.savedRealGame = null;
+  } else {
+    saveRealGame(uiState.game);
+    uiState.savedRealGame = loadRealGame();
+  }
+}
+
+function updateRealGame(nextGame, handoffMessage = uiState.handoffMessage) {
+  if (!nextGame || nextGame === uiState.game) return;
+  uiState.game = nextGame;
+  uiState.handoffMessage = handoffMessage;
+  syncRealGameSave();
   render();
 }
 
 function handleRoll() {
-  if (!uiState.game || uiState.game.rollsLeft <= 0) {
+  if (!uiState.game || uiState.game.gameKind === 'real' || uiState.game.rollsLeft <= 0) {
     return;
   }
   uiState.handoffMessage = null;
@@ -815,7 +1253,7 @@ function handleRoll() {
 }
 
 function handleSelectCategory(categoryId) {
-  if (!uiState.game || !uiState.game.hasRolledThisTurn) {
+  if (!uiState.game || !canScoreCurrentTurn(uiState.game)) {
     return;
   }
 
@@ -829,26 +1267,35 @@ function handleSelectCategory(categoryId) {
 
   if (nextGame.isGameOver) {
     const standings = getStandings(nextGame);
+    const board = nextGame.gameKind === 'real' ? 'real' : 'digital';
     uiState.lastStandings = standings;
+    uiState.leaderboardBoard = board;
     if (!uiState.resultsSavedForCurrentGame) {
       const { entries, newEntryIds } = addGameResultsToLeaderboard({
         standings,
         mode: nextGame.mode,
+        board,
       });
-      uiState.leaderboard = entries;
+      uiState.leaderboards[board] = entries;
       uiState.newLeaderboardIds = newEntryIds;
+      uiState.newLeaderboardBoard = board;
       uiState.resultsSavedForCurrentGame = true;
     }
+    syncRealGameSave();
     uiState.view = 'results';
     render();
     return;
   }
 
+  syncRealGameSave();
   if (nextGame.players.length > 1 && event?.nextPlayerName) {
     const bonusNote = event.awardedFiveDiceBonus ? ` (+${FIVE_DICE_BONUS_POINTS} Five Dice bonus!)` : '';
-    uiState.handoffMessage = `${event.playerName} scored ${event.scoredPoints}${bonusNote}. Pass device to ${event.nextPlayerName}.`;
+    const passText = nextGame.gameKind === 'real' ? 'Next up' : 'Pass device to';
+    uiState.handoffMessage = `${event.playerName} scored ${event.scoredPoints}${bonusNote}. ${passText}: ${event.nextPlayerName}.`;
   } else if (event?.awardedFiveDiceBonus) {
     uiState.handoffMessage = `Five Dice bonus! +${FIVE_DICE_BONUS_POINTS} added.`;
+  } else if (nextGame.gameKind === 'real') {
+    uiState.handoffMessage = `${event.playerName} scored ${event.scoredPoints}. Undo is available if that was a mistake.`;
   } else {
     uiState.handoffMessage = null;
   }
@@ -866,7 +1313,13 @@ appRoot.addEventListener('click', (event) => {
 
   switch (action) {
     case 'go-home':
-      uiState.confirmClearLeaderboard = false;
+      uiState.confirmClearBoard = null;
+      uiState.savedRealGame = loadRealGame();
+      uiState.leaderboards.digital = loadLeaderboard('digital');
+      uiState.leaderboards.real = loadLeaderboard('real');
+      if (uiState.game?.gameKind === 'real' && !uiState.game.isGameOver) {
+        uiState.playKind = 'real';
+      }
       uiState.view = 'home';
       render();
       break;
@@ -878,6 +1331,15 @@ appRoot.addEventListener('click', (event) => {
       uiState.view = 'style';
       render();
       break;
+    case 'go-print':
+      uiState.view = 'print';
+      render();
+      break;
+    case 'choose-play-kind':
+      uiState.playKind = trigger.dataset.kind === 'real' ? 'real' : 'digital';
+      uiState.leaderboardBoard = uiState.playKind;
+      render();
+      break;
     case 'set-mode':
       uiState.mode = trigger.dataset.mode === 'pass-play' ? 'pass-play' : 'solo';
       render();
@@ -886,37 +1348,119 @@ appRoot.addEventListener('click', (event) => {
       uiState.passPlayCount = Number.parseInt(trigger.dataset.count, 10);
       render();
       break;
+    case 'set-real-mode':
+      uiState.realMode = trigger.dataset.mode === 'pass-play' ? 'pass-play' : 'solo';
+      render();
+      break;
+    case 'set-real-player-count':
+      uiState.realPlayerCount = Number.parseInt(trigger.dataset.count, 10);
+      render();
+      break;
+    case 'set-real-entry-style':
+      uiState.realEntryStyle = trigger.dataset.style === 'guided' ? 'guided' : 'final';
+      render();
+      break;
     case 'start-game':
-    case 'restart-game':
       startNewGame();
+      break;
+    case 'start-real-game':
+      startRealGame();
+      break;
+    case 'restart-game':
+      restartCurrentGame();
+      break;
+    case 'resume-real-game': {
+      const saved = loadRealGame();
+      if (saved) {
+        uiState.realMode = saved.mode;
+        uiState.realPlayerCount = Math.max(2, saved.players.length);
+        uiState.realNames = saved.players.map((player) => player.name);
+        while (uiState.realNames.length < 6) uiState.realNames.push(`Player ${uiState.realNames.length + 1}`);
+        uiState.realEntryStyle = saved.entryStyle;
+        beginGame(saved);
+      }
+      break;
+    }
+    case 'discard-real-game':
+      clearRealGame();
+      uiState.savedRealGame = null;
+      render();
       break;
     case 'roll-dice':
       handleRoll();
       break;
     case 'toggle-hold': {
       const idx = Number.parseInt(trigger.dataset.index, 10);
-      if (uiState.game) {
+      if (uiState.game?.gameKind === 'real') {
+        updateRealGame(toggleHoldDie(uiState.game, idx));
+      } else if (uiState.game) {
         uiState.game = toggleHoldDie(uiState.game, idx);
         render();
+      }
+      break;
+    }
+    case 'select-real-slot':
+      updateRealGame(selectRealDieSlot(uiState.game, Number.parseInt(trigger.dataset.index, 10)));
+      break;
+    case 'enter-real-die':
+      updateRealGame(enterRealDie(uiState.game, Number.parseInt(trigger.dataset.value, 10)));
+      break;
+    case 'backspace-real-die':
+      updateRealGame(backspaceRealDie(uiState.game));
+      break;
+    case 'clear-real-entry':
+      updateRealGame(clearRealEntry(uiState.game));
+      break;
+    case 'lock-guided-roll':
+      updateRealGame(lockGuidedRoll(uiState.game), null);
+      break;
+    case 'begin-guided-reroll':
+      updateRealGame(beginGuidedReroll(uiState.game), null);
+      break;
+    case 'set-current-entry-style': {
+      const style = trigger.dataset.style === 'guided' ? 'guided' : 'final';
+      uiState.realEntryStyle = style;
+      updateRealGame(setRealEntryStyle(uiState.game, style), null);
+      break;
+    }
+    case 'undo-last-score': {
+      const nextGame = undoLastScore(uiState.game);
+      if (nextGame !== uiState.game) {
+        const player = nextGame.players[nextGame.activePlayerIndex];
+        updateRealGame(nextGame, `Last score undone. ${player.name}, enter that turn again.`);
       }
       break;
     }
     case 'select-category':
       handleSelectCategory(trigger.dataset.category);
       break;
+    case 'set-leaderboard-board':
+      uiState.leaderboardBoard = normalizeLeaderboardBoard(trigger.dataset.board);
+      uiState.confirmClearBoard = null;
+      render();
+      break;
     case 'request-clear-lb':
-      uiState.confirmClearLeaderboard = true;
+      uiState.confirmClearBoard = normalizeLeaderboardBoard(trigger.dataset.board);
       render();
       break;
     case 'cancel-clear-lb':
-      uiState.confirmClearLeaderboard = false;
+      uiState.confirmClearBoard = null;
       render();
       break;
-    case 'confirm-clear-lb':
-      uiState.leaderboard = clearLeaderboard();
-      uiState.newLeaderboardIds = [];
-      uiState.confirmClearLeaderboard = false;
+    case 'confirm-clear-lb': {
+      const board = normalizeLeaderboardBoard(trigger.dataset.board);
+      uiState.leaderboards[board] = clearLeaderboard(board);
+      if (uiState.newLeaderboardBoard === board) uiState.newLeaderboardIds = [];
+      uiState.confirmClearBoard = null;
       render();
+      break;
+    }
+    case 'set-print-variant':
+      uiState.printVariantId = getPrintVariant(trigger.dataset.variant).id;
+      render();
+      break;
+    case 'print-selected-sheet':
+      window.print();
       break;
     default:
       break;
@@ -929,7 +1473,7 @@ appRoot.addEventListener('input', (event) => {
     return;
   }
 
-  if (target.dataset.input === 'solo-name') {
+  if (target.dataset.input === 'solo-name' || target.dataset.input === 'real-solo-name') {
     uiState.soloName = target.value;
     saveSoloName(target.value);
   } else if (target.dataset.input === 'pass-play-name') {
@@ -937,6 +1481,27 @@ appRoot.addEventListener('input', (event) => {
     if (Number.isInteger(idx) && idx >= 0 && idx < uiState.passPlayNames.length) {
       uiState.passPlayNames[idx] = target.value;
     }
+  } else if (target.dataset.input === 'real-player-name') {
+    const idx = Number.parseInt(target.dataset.index, 10);
+    if (Number.isInteger(idx) && idx >= 0 && idx < uiState.realNames.length) {
+      uiState.realNames[idx] = target.value;
+    }
+  }
+});
+
+document.addEventListener('keydown', (event) => {
+  if (uiState.view !== 'game' || uiState.game?.gameKind !== 'real' || !uiState.game.awaitingEntry) {
+    return;
+  }
+  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+    return;
+  }
+  if (/^[1-6]$/.test(event.key)) {
+    event.preventDefault();
+    updateRealGame(enterRealDie(uiState.game, Number.parseInt(event.key, 10)));
+  } else if (event.key === 'Backspace') {
+    event.preventDefault();
+    updateRealGame(backspaceRealDie(uiState.game));
   }
 });
 

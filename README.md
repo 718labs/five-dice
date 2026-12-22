@@ -1,16 +1,46 @@
 # Five Dice
 
-A fast, tactile, responsive dice game supporting **Solo Run** and **Local Pass & Play (2–6 players)** with a unified Top 10 high-score leaderboard, built with zero-build vanilla ES modules.
+Five Dice is a responsive dice game with three ways to play: **Digital Dice**
+in the browser, a **Real Dice Scorekeeper** for physical dice at the table,
+and **Printable Score Sheets** for paper games. It is built with zero-build
+vanilla ES modules and stores scores only on the player's device.
+
+Live site: https://718labs.github.io/five-dice/
 
 ## Features
 
-- **Solo Run:** Enter your name (remembered automatically in `localStorage`, defaulting to `Player 1`) and chase the Top 10.
-- **Local Pass & Play (2–6 players):** Dynamically adjust player count while preserving edited names, independent scorecards, scrollable player roster strip, and clear "Up next" handoff cues.
-- **Full Upper & Lower Scorecard:** Ones–Sixes with live 63-point / `+35` bonus progress bar, Three of a Kind, Four of a Kind, Full House, Small Straight, Large Straight, Five Dice (with +100 bonus for additional Five Dice after scoring 50), and Chance.
-- **Live Score Previews:** Unscored categories show live point previews after rolling, highlighting `0` (bust) in Crimson.
-- **Unified Top 10 Leaderboard:** Persists across both modes and all players with rank, name, mode badge, date, score, inline Clear/Confirm reset, and `NEW` badges for newly placed entries.
+- **Digital Dice:** Solo Run and Local Pass & Play for 2–6 players, animated
+  rolls, tap-to-hold dice, live category previews, and clear handoff cues.
+- **Real Dice Scorekeeper:** Solo or 2–6 players using real dice.
+  - **Final Roll** entry for speed: roll up to three times, then enter the
+    final five dice.
+  - **Guided Rolls** entry for learning: enter and lock each roll, tap held
+    dice, and let the app count rolls left.
+  - Entry style can change between turns.
+  - Dice-slot editing, face keypad, backspace/clear, undo last score, and
+    resume-after-reload from `localStorage`.
+- **Full scorecard:** Ones–Sixes with the 63-point / `+35` upper bonus,
+  Three of a Kind, Four of a Kind, Full House, Small Straight, Large
+  Straight, Five Dice with `+100` bonuses for additional five-of-a-kinds,
+  and Chance.
+- **Separate leaderboards:** Digital Dice Top 10 and Real Dice Top 10.
+  Solo and multiplayer scores share a board within each kind of play; old
+  unified-board entries migrate to Digital Dice.
+- **Printable score sheets:** Standard two-cards-per-side and Large Print
+  one-card-per-side layouts, each in color and black-and-white. Print from
+  the browser or download a two-page US Letter landscape PDF.
 - **Rules & Style Guide:** Built-in How to Play and Design Tokens views.
-- **Responsive Layout:** Designed cleanly for phone and desktop viewports.
+- **Responsive layout:** Phone, tablet, and desktop.
+
+## Printable PDFs
+
+- `public/print/five-dice-score-sheets-standard-color.pdf`
+- `public/print/five-dice-score-sheets-standard-black-white.pdf`
+- `public/print/five-dice-score-sheets-large-print-color.pdf`
+- `public/print/five-dice-score-sheets-large-print-black-white.pdf`
+
+Print double-sided on US Letter, landscape, flip on long edge, at 100% scale.
+Standard sheets cut on the dashed center line into four cards.
 
 ## Project Structure
 
@@ -25,23 +55,29 @@ five-dice/
 │   ├── apple-touch-icon.png
 │   ├── favicon-32x32.png
 │   ├── favicon.ico
-│   └── logo.svg
+│   ├── logo.svg
+│   └── print/
+│       └── five-dice-score-sheets-*.pdf
 ├── src/
 │   ├── app.js
 │   ├── game/
 │   │   ├── scoring.js
 │   │   └── state.js
+│   ├── print/
+│   │   └── sheets.js
 │   └── styles/
 │       ├── app.css
 │       └── tokens.css
 └── tests/
+    ├── print.test.js
     ├── scoring.test.js
     └── state.test.js
 ```
 
 ## Local Development
 
-No build step or external dependencies are required. Serve the project root with any static HTTP server:
+No build step or external dependencies are required. Serve the project root
+with any static HTTP server:
 
 ```bash
 # Option 1: Using Node/npx
@@ -65,6 +101,6 @@ node --test
 
 ## Deploying to GitHub Pages
 
-The live site is https://718labs.github.io/five-dice/.
-
-GitHub Pages serves this repository directly from the root of the `main` branch. There is no build command and no separate build-output directory: `index.html`, `src/`, and `public/` are deployed as static files.
+GitHub Pages serves this repository directly from the root of the `main`
+branch. There is no build command and no separate build-output directory:
+`index.html`, `src/`, and `public/` are deployed as static files.

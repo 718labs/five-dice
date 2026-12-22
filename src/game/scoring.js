@@ -31,6 +31,9 @@ export const FIVE_DICE_BONUS_POINTS = 100;
 export const LEADERBOARD_LIMIT = 10;
 
 export const LEADERBOARD_STORAGE_KEY = 'five-dice-leaderboard-v1';
+export const DIGITAL_LEADERBOARD_STORAGE_KEY = 'five-dice-leaderboard-digital-v2';
+export const REAL_LEADERBOARD_STORAGE_KEY = 'five-dice-leaderboard-real-v2';
+export const LEADERBOARD_BOARDS = Object.freeze(['digital', 'real']);
 export const SOLO_NAME_STORAGE_KEY = 'five-dice-solo-name-v1';
 
 export const CATEGORY_META = Object.freeze({
@@ -385,6 +388,7 @@ export function sortAndCapLeaderboard(entries, limit = LEADERBOARD_LIMIT) {
       name: String(entry.name || 'Player 1').trim() || 'Player 1',
       score: Math.round(entry.score),
       mode: entry.mode === 'pass-play' ? 'pass-play' : 'solo',
+      board: entry.board === 'real' ? 'real' : 'digital',
       date: entry.date || formatLeaderboardDate(entry.timestamp || Date.now()),
       timestamp: Number(entry.timestamp) || 0,
     }));
@@ -406,36 +410,78 @@ function getDefaultStorage() {
   return null;
 }
 
+export function normalizeLeaderboardBoard(board) {
+  return board === 'real' ? 'real' : 'digital';
+}
+
+function leaderboardStorageKey(board) {
+  return normalizeLeaderboardBoard(board) === 'real'
+    ? REAL_LEADERBOARD_STORAGE_KEY
+    : DIGITAL_LEADERBOARD_STORAGE_KEY;
+}
+
+function readStoredLeaderboard(storage, key, board) {
+  const raw = storage.getItem(key);
+  if (!raw) return null;
+  const parsed = JSON.parse(raw);
+  return sortAndCapLeaderboard(
+    (Array.isArray(parsed) ? parsed : []).map((entry) => ({ ...entry, board })),
+    LEADERBOARD_LIMIT,
+  );
+}
+
 /**
- * Loads leaderboard entries from storage.
+ * Loads one leaderboard board from storage. The old unified board migrates
+ * into Digital Dice the first time the Digital board is read.
+ * @param {'digital' | 'real'} [board='digital']
  * @param {Storage | null} [storage]
  */
-export function loadLeaderboard(storage = getDefaultStorage()) {
-  if (!storage) {
-    return [];
+export function loadLeaderboard(board = 'digital', storage = getDefaultStorage()) {
+  // Backwards-compatible call shape: loadLeaderboard(storage).
+  if (board && typeof board === 'object') {
+    storage = board;
+    board = 'digital';
   }
+  if (!storage) return [];
+  const normalizedBoard = normalizeLeaderboardBoard(board);
   try {
-    const raw = storage.getItem(LEADERBOARD_STORAGE_KEY);
-    if (!raw) {
-      return [];
+    const current = readStoredLeaderboard(storage, leaderboardStorageKey(normalizedBoard), normalizedBoard);
+    if (current) return current;
+
+    if (normalizedBoard === 'digital') {
+      const legacy = readStoredLeaderboard(storage, LEADERBOARD_STORAGE_KEY, 'digital');
+      if (legacy) {
+        storage.setItem(DIGITAL_LEADERBOARD_STORAGE_KEY, JSON.stringify(legacy));
+        storage.removeItem(LEADERBOARD_STORAGE_KEY);
+        return legacy;
+      }
     }
-    const parsed = JSON.parse(raw);
-    return sortAndCapLeaderboard(parsed, LEADERBOARD_LIMIT);
+    return [];
   } catch {
     return [];
   }
 }
 
 /**
- * Persists sorted/capped leaderboard entries to storage.
+ * Persists one sorted/capped leaderboard board.
  * @param {Array<object>} entries
+ * @param {'digital' | 'real'} [board='digital']
  * @param {Storage | null} [storage]
  */
-export function saveLeaderboard(entries, storage = getDefaultStorage()) {
-  const capped = sortAndCapLeaderboard(entries, LEADERBOARD_LIMIT);
+export function saveLeaderboard(entries, board = 'digital', storage = getDefaultStorage()) {
+  if (board && typeof board === 'object') {
+    storage = board;
+    board = 'digital';
+  }
+  const normalizedBoard = normalizeLeaderboardBoard(board);
+  const capped = sortAndCapLeaderboard(
+    entries.map((entry) => ({ ...entry, board: normalizedBoard })),
+    LEADERBOARD_LIMIT,
+  );
   if (storage) {
     try {
-      storage.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify(capped));
+      storage.setItem(leaderboardStorageKey(normalizedBoard), JSON.stringify(capped));
+      if (normalizedBoard === 'digital') storage.removeItem(LEADERBOARD_STORAGE_KEY);
     } catch {
       // Ignore quota/storage errors gracefully.
     }
@@ -444,13 +490,20 @@ export function saveLeaderboard(entries, storage = getDefaultStorage()) {
 }
 
 /**
- * Clears all leaderboard entries from storage.
+ * Clears only the requested leaderboard board.
+ * @param {'digital' | 'real'} [board='digital']
  * @param {Storage | null} [storage]
  */
-export function clearLeaderboard(storage = getDefaultStorage()) {
+export function clearLeaderboard(board = 'digital', storage = getDefaultStorage()) {
+  if (board && typeof board === 'object') {
+    storage = board;
+    board = 'digital';
+  }
+  const normalizedBoard = normalizeLeaderboardBoard(board);
   if (storage) {
     try {
-      storage.removeItem(LEADERBOARD_STORAGE_KEY);
+      storage.removeItem(leaderboardStorageKey(normalizedBoard));
+      if (normalizedBoard === 'digital') storage.removeItem(LEADERBOARD_STORAGE_KEY);
     } catch {
       // Ignore storage errors gracefully.
     }
@@ -459,35 +512,39 @@ export function clearLeaderboard(storage = getDefaultStorage()) {
 }
 
 /**
- * Appends all players' final scores to the unified Top 10 leaderboard.
- * Returns the updated Top 10 entries and the Set/Array of newly placed entry IDs.
+ * Appends all players' final scores to the requested Top 10 board.
+ * Solo and multiplayer results share a board; Digital and Real do not.
  */
 export function addGameResultsToLeaderboard({
   standings,
   mode,
+  board = 'digital',
   timestamp = Date.now(),
   date = formatLeaderboardDate(timestamp),
   storage = getDefaultStorage(),
 }) {
-  const existing = loadLeaderboard(storage);
+  const normalizedBoard = normalizeLeaderboardBoard(board);
+  const existing = loadLeaderboard(normalizedBoard, storage);
   const modeNormalized = mode === 'pass-play' ? 'pass-play' : 'solo';
 
   const candidates = standings.map((player, index) => ({
-    id: `fd-${timestamp}-${index}-${Math.random().toString(36).slice(2, 7)}`,
+    id: `fd-${normalizedBoard}-${timestamp}-${index}-${Math.random().toString(36).slice(2, 7)}`,
     name: player.name,
     score: player.grandTotal,
     mode: modeNormalized,
+    board: normalizedBoard,
     date,
     timestamp: timestamp + (standings.length - index),
   }));
 
   const candidateIds = new Set(candidates.map((c) => c.id));
-  const saved = saveLeaderboard([...existing, ...candidates], storage);
+  const saved = saveLeaderboard([...existing, ...candidates], normalizedBoard, storage);
   const newEntryIds = saved.filter((entry) => candidateIds.has(entry.id)).map((entry) => entry.id);
 
   return {
     entries: saved,
     newEntryIds,
+    board: normalizedBoard,
   };
 }
 
