@@ -1,3 +1,4 @@
+import './pwa.js?v=20261223-5317373';
 /**
  * Five Dice — Main UI Renderer & Event Controller
  */
