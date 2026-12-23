@@ -1,4 +1,4 @@
-import './pwa.js?v=20261223-5317373';
+import './pwa.js?v=20261223-8d70778';
 /**
  * Five Dice — Main UI Renderer & Event Controller
  */
@@ -974,6 +974,16 @@ function renderRulesView() {
         <p style="color:var(--color-muted);margin:0;">
           <strong>Digital Dice</strong> offers Solo Run and Local Pass &amp; Play. <strong>Real Dice Scorekeeper</strong> supports solo or 2–6 players with Final Roll entry or Guided Rolls tracking. Finished games save to separate <strong>Digital Dice</strong> and <strong>Real Dice</strong> Top 10 boards. Real games save on this device so you can resume after a reload, and the last scored turn can be undone.
         </p>
+      </section>
+
+      <section class="card">
+        <h2 class="h2-title" style="margin-bottom:var(--space-sm);">Install on your phone</h2>
+        <ul class="rules-list">
+          <li><strong>Android:</strong> Tap <strong>Install app</strong> when it appears, or open the browser menu and choose <strong>Install app</strong>.</li>
+          <li><strong>iPhone / iPad (Safari):</strong> Tap the <strong>Share</strong> button, then <strong>Add to Home Screen</strong>.</li>
+          <li><strong>Desktop Chrome / Edge:</strong> Click the install icon in the address bar.</li>
+        </ul>
+        <p style="color:var(--color-muted);margin:var(--space-sm) 0 0;">Installed, the game opens full-screen and works offline. Your stats stay on this device.</p>
       </section>
     </main>
   `;

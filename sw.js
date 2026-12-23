@@ -1,14 +1,14 @@
 // five-dice service worker. Cache version is tied to the asset version in
-// index.html (?v=20261223-5317373); bump both together on CSS/JS changes.
-const CACHE = "five-dice-20261223-5317373";
+// index.html (?v=20261223-8d70778); bump both together on CSS/JS changes.
+const CACHE = "five-dice-20261223-8d70778";
 const SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./src/styles/tokens.css?v=20261223-5317373",
-  "./src/styles/app.css?v=20261223-5317373",
-  "./src/app.js?v=20261223-5317373",
-  "./src/pwa.js?v=20261223-5317373",
+  "./src/styles/tokens.css?v=20261223-8d70778",
+  "./src/styles/app.css?v=20261223-8d70778",
+  "./src/app.js?v=20261223-8d70778",
+  "./src/pwa.js?v=20261223-8d70778",
   "./src/game/scoring.js",
   "./src/game/state.js",
   "./src/print/sheets.js",
